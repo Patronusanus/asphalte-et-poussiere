@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no">
 <title>Asphalte & Poussière</title>
-<meta name="claude:search" content="Jeu de voiture 3D jouable dans le navigateur, avec modes course, drift, touge, rallye et contre-la-montre. On choisit un mode, une carte parmi sept (circuit, ville de nuit, docks, cols de montagne, forêt, canyon) et une voiture inventée parmi seize, puis on pilote au clavier, à la manette ou au tactile, seul ou en ligne avec un ami dans un salon rejoint par code. Style course automobile arcade-simulation, rendu low-poly avec mini-carte et compteur.">
+<meta name="claude:search" content="Jeu de voiture 3D jouable dans le navigateur, avec modes course, drift, touge, rallye et contre-la-montre. On choisit un mode, une carte parmi sept (circuit, ville de nuit, docks, cols de montagne, forêt, canyon) et une voiture inventée parmi seize, puis on pilote au clavier, à la manette ou au tactile, seul ou en ligne avec un ami dans un salon rejoint par code. Le menu est un garage-showroom en 3D : voiture sur plateau tournant, plafond hexagonal lumineux, table holographique des tracés. Style course automobile arcade-simulation, rendu low-poly avec mini-carte et compteur.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:ital,wght@0,600;0,800;1,800&family=Barlow:wght@400;600&display=swap" rel="stylesheet">
 <style>
@@ -88,6 +88,57 @@ kbd{font:600 13px Barlow;background:#30323a;border-radius:4px;padding:1px 6px;co
 table{border-collapse:collapse;width:100%;font-size:15px}td{padding:5px 6px;border-bottom:1px solid var(--line)}td.r{text-align:right;white-space:nowrap}
 tr.me td{color:var(--red);font-weight:600}
 @media(max-width:600px){.side{width:100%;background:var(--panel)}#mini{width:110px;height:110px}#speedo .big{font-size:52px}#rpm{width:150px}.tl .big{font-size:30px}#speedo{bottom:200px}#touch.on~#hud #speedo{bottom:200px}}
+
+/* ---------- lobby 3D (v10) ---------- */
+:root{--acc:#ff3b30}
+.screen{pointer-events:none}.screen .side{pointer-events:auto}
+body.grab{cursor:grabbing}
+.side{background:linear-gradient(90deg,rgba(9,10,14,.9) 0,rgba(9,10,14,.78) 68%,rgba(9,10,14,0) 100%);width:min(600px,100%);padding-right:clamp(40px,5vw,80px)}
+.screen.on .side>*{animation:rise .55s cubic-bezier(.2,.8,.2,1) both}
+.screen.on .side>*:nth-child(2){animation-delay:.05s}.screen.on .side>*:nth-child(3){animation-delay:.1s}.screen.on .side>*:nth-child(4){animation-delay:.15s}.screen.on .side>*:nth-child(5){animation-delay:.2s}.screen.on .side>*:nth-child(n+6){animation-delay:.25s}
+@keyframes rise{from{opacity:0;transform:translateX(-24px)}to{opacity:1;transform:none}}
+.logo{font-size:clamp(40px,5.4vw,66px);letter-spacing:.01em;text-shadow:0 6px 30px rgba(0,0,0,.6)}
+.logo span{color:#ff3b30;text-shadow:0 0 28px rgba(255,59,48,.45)}
+.logobar{display:flex;align-items:center;gap:10px;font:600 12px Barlow;letter-spacing:.28em;color:var(--mute);text-transform:uppercase}
+.logobar i{display:block;height:3px;width:46px;background:#ff3b30;transform:skewX(-30deg)}
+.list .card{position:relative;overflow:hidden;background:linear-gradient(90deg,rgba(38,40,48,.92),rgba(30,32,38,.8));border:1px solid rgba(255,255,255,.08);border-left:4px solid var(--acc,var(--red));transition:transform .18s,background .18s,box-shadow .18s}
+.list .card:hover,.list .card:focus-visible{transform:translateX(6px);background:linear-gradient(90deg,color-mix(in srgb,var(--acc,#e8322b) 30%,#24262d),rgba(30,32,38,.85));box-shadow:0 8px 30px rgba(0,0,0,.35),inset 0 0 0 1px color-mix(in srgb,var(--acc,#e8322b) 45%,transparent)}
+.list .card::after{content:"";position:absolute;inset:0;background:linear-gradient(105deg,transparent 40%,rgba(255,255,255,.08) 50%,transparent 60%);transform:translateX(-100%);transition:transform .6s}
+.list .card:hover::after{transform:translateX(100%)}
+.card.mode,#bNet{grid-template-columns:46px 1fr;padding:9px 14px}.list .card p{font-size:13px;line-height:1.35}.list{gap:7px}
+.card.mode .n,#bNet .n{width:42px;height:42px;border-radius:8px;display:grid;place-items:center;background:color-mix(in srgb,var(--acc,#e8322b) 22%,transparent);color:var(--acc,#e8322b);font-size:20px}
+.card.mode .n svg{width:26px;height:26px}
+.card em{grid-column:2;font:600 11px Barlow;letter-spacing:.14em;text-transform:uppercase;color:color-mix(in srgb,var(--acc,#e8322b) 70%,#fff);font-style:normal;margin-top:2px}
+#bNet{--acc:#3d7bff}
+.card.map{grid-template-columns:84px 1fr;padding:10px 12px}
+.card.map .thumb{grid-row:span 3;width:84px;height:56px;align-self:center;background:radial-gradient(circle,rgba(255,255,255,.06),rgba(0,0,0,.2));border-radius:6px}
+.chips{display:flex;flex-wrap:wrap;gap:5px;grid-column:2;margin-top:4px}
+.chip{font:600 11px Barlow;letter-spacing:.06em;text-transform:uppercase;padding:2px 8px;border-radius:20px;background:rgba(255,255,255,.08);color:#d8d9dc}
+.chip.rec{background:color-mix(in srgb,var(--acc,#e8322b) 35%,transparent);color:#fff}
+.steps{display:flex;gap:6px;align-items:center;font:600 12px Barlow;letter-spacing:.2em;text-transform:uppercase;color:var(--mute)}
+.steps b{display:inline-grid;place-items:center;width:22px;height:22px;border-radius:50%;background:rgba(255,255,255,.1);font-size:11px;letter-spacing:0;margin-right:4px;color:#fff}
+.steps span.on{color:#fff}.steps span.on b{background:var(--acc)}
+.steps i{width:22px;height:1px;background:rgba(255,255,255,.2)}
+h2.ttl{font-size:clamp(38px,4.4vw,52px)}
+h2.ttl::after{content:"";display:block;width:64px;height:4px;background:var(--acc);transform:skewX(-30deg);margin-top:8px}
+#carName{font-size:clamp(32px,3.6vw,46px)!important;line-height:1}
+#carChips{display:flex;flex-wrap:wrap;gap:6px;justify-content:center}
+.stats .bar i{background:linear-gradient(90deg,color-mix(in srgb,var(--acc) 60%,#000),var(--acc));transition:width .5s cubic-bezier(.2,.8,.2,1)}
+.tabs button.sel{background:var(--acc);color:#fff;border-color:var(--acc)}
+button.go{background:var(--acc);border-color:var(--acc);box-shadow:0 6px 24px color-mix(in srgb,var(--acc) 45%,transparent);transition:transform .15s,filter .15s}
+button.go:hover{background:var(--acc);filter:brightness(1.15);transform:translateY(-1px)}
+.swatches button{transition:transform .15s}.swatches button:hover{transform:scale(1.15)}
+#lobbyHint{position:fixed;right:24px;bottom:20px;z-index:11;font:600 12px Barlow;letter-spacing:.2em;text-transform:uppercase;color:rgba(255,255,255,.6);pointer-events:none;display:none;text-shadow:0 2px 8px #000}
+#lobbyHint::before{content:"⟲  "}
+body[data-view=sCar] #lobbyHint,body[data-view=sMain] #lobbyHint{display:block}
+#lobbyTag{position:fixed;right:24px;top:20px;z-index:11;pointer-events:none;text-align:right;font:800 italic 15px "Barlow Condensed",sans-serif;letter-spacing:.16em;color:rgba(255,255,255,.55);text-shadow:0 2px 8px #000}
+#lobbyTag b{display:block;font-size:26px;letter-spacing:.04em;color:#fff}
+body[data-view=race] #lobbyTag{display:none}
+@media(max-width:760px){
+  .side{top:auto;height:60%;width:100%;padding:18px 16px 20px;background:linear-gradient(180deg,rgba(9,10,14,0) 0,rgba(9,10,14,.86) 70px,rgba(9,10,14,.94) 100%)}
+  .screen.on .side{padding-top:60px}
+  .logo{font-size:40px}#lobbyTag{display:none}#lobbyHint{top:14px;bottom:auto;right:14px;font-size:10px}body[data-view=sMain] #lobbyHint{display:none}
+}
 </style>
 </head>
 <body>
@@ -96,6 +147,7 @@ tr.me td{color:var(--red);font-weight:600}
 
 <section class="screen on" id="sMain">
   <div class="side">
+    <div class="logobar"><i></i>Garage · Saison 1</div>
     <h1 class="logo">ASPHALTE<br><span>&amp; POUSSIÈRE</span></h1>
     <p class="tag">Course, drift, touge et rallye. Choisis ta discipline.</p>
     <div class="list" id="modeList"></div>
@@ -106,8 +158,9 @@ tr.me td{color:var(--red);font-weight:600}
 
 <section class="screen" id="sMap">
   <div class="side">
+    <div class="steps"><span><b>1</b>Mode</span><i></i><span class="on"><b>2</b>Carte</span><i></i><span><b>3</b>Voiture</span></div>
     <div class="crumbs"><span>Mode :</span><b id="cMode"></b></div>
-    <h2 style="font-size:44px">Choisis la carte</h2>
+    <h2 class="ttl">Choisis la carte</h2>
     <div class="list" id="mapList"></div>
     <div class="spacer"></div>
     <div class="row"><button data-back="sMain">Retour</button></div>
@@ -116,14 +169,16 @@ tr.me td{color:var(--red);font-weight:600}
 
 <section class="screen" id="sCar">
   <div class="side">
+    <div class="steps"><span><b>1</b>Mode</span><i></i><span><b>2</b>Carte</span><i></i><span class="on"><b>3</b>Voiture</span></div>
     <div class="crumbs"><span>Mode :</span><b id="cMode2"></b><span>· Carte :</span><b id="cMap"></b></div>
-    <h2 style="font-size:44px">Le garage</h2>
+    <h2 class="ttl">Le garage</h2>
     <div class="tabs" id="catTabs"></div>
     <div class="row">
       <button id="prevCar" aria-label="Voiture précédente">◀</button>
       <div style="flex:1;text-align:center"><h3 id="carName" style="font-size:34px"></h3><div id="carSub" style="color:var(--mute);font-size:14px"></div></div>
       <button id="nextCar" aria-label="Voiture suivante">▶</button>
     </div>
+    <div id="carChips"></div>
     <p id="carDesc" class="tag"></p>
     <div class="stats" id="carStats"></div>
     <div class="swatches" id="swatches"></div>
@@ -134,6 +189,8 @@ tr.me td{color:var(--red);font-weight:600}
   </div>
 </section>
 
+<div id="lobbyHint">Glisse pour faire tourner la voiture</div>
+<div id="lobbyTag">PADDOCK<b>ASPHALTE &amp; POUSSIÈRE</b></div>
 <div id="hud">
   <div class="tl"><small id="hLabel">Position</small><div class="big" id="hPos">1/6</div><small id="hLap">Tour 1/3</small><small id="hTime">0:00.000</small><small id="hBest"></small></div>
   <canvas id="mini" width="340" height="340"></canvas>
@@ -198,7 +255,9 @@ tr.me td{color:var(--red);font-weight:600}
 <script src="physics.js"></script>
 <script src="sound.js"></script>
 <script src="cars3d.js"></script>
+<script src="lobby.js"></script>
 <script src="game.js"></script>
+<script src="leaderboard.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js"></script>
 <script src="p2p.js"></script>
 <script src="net.js"></script>

@@ -839,23 +839,40 @@ function skyDome(top, bot, fogC) {
   g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
   const m = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.BackSide, fog: false, depthWrite: false })); m.renderOrder = -1; return m;
 }
+let lobby = null, curView = 'sMain', hoverAccent = null;
 function buildShowroom() {
-  const s = new THREE.Scene(); s.background = new THREE.Color('#17181c'); s.fog = new THREE.Fog('#17181c', 14, 40);
-  s.add(new THREE.HemisphereLight('#c8d2ff', '#2a2420', 0.7));
-  const k = new THREE.DirectionalLight('#ffffff', 1.3); k.position.set(5, 9, 6); k.castShadow = true; k.shadow.mapSize.set(1024, 1024); k.shadow.camera.left = -5; k.shadow.camera.right = 5; k.shadow.camera.top = 5; k.shadow.camera.bottom = -5; s.add(k);
-  const r = new THREE.DirectionalLight('#ff6a5a', 0.7); r.position.set(-6, 3, -5); s.add(r);
-  const floor = new THREE.Mesh(new THREE.CircleGeometry(30, 48).rotateX(-Math.PI / 2), stdMat({ color: '#121317', roughness: 0.75, envMapIntensity: 0.15 })); floor.receiveShadow = true; s.add(floor);
-  const disc = new THREE.Mesh(new THREE.CylinderGeometry(3.6, 3.7, 0.12, 48), stdMat({ color: '#2c2e35', roughness: 0.35, metalness: 0.5, envMapIntensity: 0.5 })); disc.position.y = 0.06; disc.receiveShadow = true; s.add(disc);
-  const ring = new THREE.Mesh(new THREE.TorusGeometry(3.68, 0.04, 6, 64).rotateX(Math.PI / 2), new THREE.MeshBasicMaterial({ color: '#e8322b' })); ring.position.y = 0.12; s.add(ring);
-  s.environment = window.CarModels.makeEnv(renderer, '#3a3d46', '#1a1b20', '#ffffff', true);
-  s.userData.turn = new THREE.Group(); s.userData.turn.position.y = 0.12; s.add(s.userData.turn);
-  return s;
+  lobby = window.Lobby3D.create(renderer, { qual: () => S.qual, track: m => { try { return new Track(m); } catch (e) { return null; } },
+    car: (spec, col) => { const c = new Car(spec, col, false); return window.CarModels.build(c.spec, c.color, { a: c.a, b: c.b, tw: c.P.tw, R: c.P.R }); } });
+  try { lobby.decorCars([CARS.find(c => c.cat === 'rally') || CARS[1], CARS.find(c => c.cat === 'street') || CARS[2]]); } catch (e) { console.warn(e); }
+  return lobby.scene;
 }
 function showroomCar() {
-  const t = showroom.userData.turn; while (t.children.length) t.remove(t.children[0]);
-  const tmp = new Car(selCar, selColor, false); const m = makeCarMesh(tmp); m.userData.blob.visible = false; t.add(m);
+  const tmp = new Car(selCar, selColor, false); lobby.setCar(makeCarMesh(tmp)); lobbyInfo();
 }
-
+const MODE_ICON = {
+  course: '<path d="M5 3v18M5 4h13l-3 4 3 4H5" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/>',
+  drift: '<path d="M3 17c4 0 5-10 9-10s5 10 9 10" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="7" cy="20" r="1.4" fill="currentColor"/><circle cx="12" cy="20" r="1.4" fill="currentColor"/><circle cx="17" cy="20" r="1.4" fill="currentColor"/>',
+  touge: '<path d="M2 20l6-10 4 5 3-4 7 9z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><path d="M8 10l1-3" stroke="currentColor" stroke-width="2"/>',
+  rallye: '<path d="M3 19c3-1 4-6 8-6s5 4 10 3" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="6" cy="8" r="1.5" fill="currentColor"/><circle cx="11" cy="5" r="1" fill="currentColor"/><circle cx="16" cy="9" r="1.2" fill="currentColor"/>',
+  chrono: '<circle cx="12" cy="13" r="8" fill="none" stroke="currentColor" stroke-width="2"/><path d="M12 13V9M10 2h4M12 2v3" stroke="currentColor" stroke-width="2"/>',
+  net: '<circle cx="8" cy="9" r="3" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="16" cy="9" r="3" fill="none" stroke="currentColor" stroke-width="2"/><path d="M3 20c0-3 2-5 5-5s5 2 5 5M11 20c0-3 2-5 5-5s5 2 5 5" fill="none" stroke="currentColor" stroke-width="2"/>'
+};
+const THEME_FR = { day: 'Jour', night: 'Nuit', overcast: 'Couvert', dusk: 'Crépuscule', forest: 'Forêt', desert: 'Désert', coast: 'Bord de mer', nordic: 'Nordique', alpine: 'Alpage' };
+const SURF_FR = { asphalt: 'Asphalte', concrete: 'Béton', dirt: 'Terre', sand: 'Sable' };
+const trackCache = {};
+function trackOf(m) { if (!trackCache[m.id]) trackCache[m.id] = new Track(m); return trackCache[m.id]; }
+function viewAccent() { if (hoverAccent) return hoverAccent; if (curView === 'sNet') return 'net'; return curView === 'sMain' ? 'none' : selMode ? selMode.id : 'none'; }
+function lobbyInfo() {
+  if (!lobby) return; const ac = lobby.accentOf(viewAccent());
+  if (curView === 'sCar' || (curView === 'sNet' && selCar)) { const pf = carPerf(selCar);
+    lobby.setInfo({ accent: ac, step: 'GARAGE', title: selCar.name, sub: (CATS.find(c => c.id === selCar.cat) || {}).name + ' · ' + { RWD: 'Propulsion', FWD: 'Traction', AWD: '4 roues motrices' }[selCar.drive],
+      lines: [selCar.hp + ' ch · ' + selCar.kg + ' kg', '0-100 : ' + pf.t100.toFixed(1) + ' s', 'V. max : ' + Math.round(pf.vmax) + ' km/h'],
+      stats: [['Puissance', selCar.hp / 650], ['Légèreté', 1 - (selCar.kg - 900) / 900], ['Adhérence', (selCar.grip - 0.9) / 0.27]] }); }
+  else if (curView === 'sMap' && selMode) { const m = hoverMap || selMap || MAPS.find(x => x.modes.includes(selMode.id));
+    lobby.setInfo({ accent: ac, step: 'CARTE', title: m.name, sub: selMode.name + ' · ' + (m.closed ? 'Circuit' : 'Route ouverte'), lines: [THEME_FR[m.theme] + ' · ' + SURF_FR[m.surface], 'Longueur : ' + (trackOf(m).len / 1000).toFixed(2).replace('.', ',') + ' km', m.closed ? (m.laps || 3) + ' tours en course' : 'Départ → arrivée'] }); }
+  else { const md = hoverMode || selMode; lobby.setInfo({ accent: ac, step: 'ACCUEIL', title: md ? md.name : 'Bienvenue', sub: md ? (md.id === 'net' ? 'Salon privé' : 'Discipline') : 'Choisis ta discipline', lines: md ? [md.desc.slice(0, 46) + (md.desc.length > 46 ? '…' : '')] : [CARS.length + ' voitures · ' + MAPS.length + ' cartes', MODES.length + ' disciplines + multijoueur'] }); }
+}
+let hoverMode = null, hoverMap = null;
 function disposeScene(sc) { if (!sc) return; sc.traverse(o => { if (o.geometry) o.geometry.dispose(); if (o.material) { const ms = Array.isArray(o.material) ? o.material : [o.material]; for (const m of ms) { if (m.map && !Object.values(TEX).includes(m.map)) m.map.dispose(); m.dispose(); } } }); }
 
 function startRace() {
@@ -904,7 +921,7 @@ function startRace() {
   drawMiniBase();
   raceT = 0; cdT = 3.5; state = 'race'; camShake = 0; if (NETH.active && NETH.started) NETH.started(); flash('Flèches ou ZQSD : conduire · Espace : frein à main · R : replacer · C : caméra', 4500);
   Object.assign(sess, { best: store.get(bestKey(), null), lapBest: Infinity, lastLap: null, drift: 0, combo: 0, mult: 1, comboT: 0, noDriftT: 0, split: [], noteShown: -1 });
-  for (const s of document.querySelectorAll('.screen')) s.classList.remove('on');
+  for (const s of document.querySelectorAll('.screen')) s.classList.remove('on'); document.body.dataset.view = 'race';
   $('hud').classList.add('on'); if (matchMedia('(pointer:coarse)').matches) $('touch').classList.add('on');
   $('drift').textContent = ''; $('note').style.display = 'none'; $('sub').textContent = '';
   camPos.set(player.x - Math.sin(player.yaw) * 12, player.y + 5, player.z - Math.cos(player.yaw) * 12); camLook.set(player.x, player.y, player.z);
@@ -969,6 +986,7 @@ function raceLogic(dt) {
   const T = track;
   for (const c of cars) {
     if (c.done || c.remote) continue;
+    if (c.isPlayer && window.LBH) LBH.tick(c, T, dt); // classement : contrôle des tours
     if (T.closed) {
       const n = T.n, p = c.prevTi === undefined ? c.ti : c.prevTi;
       if (c.ti > n * 0.4 && c.ti < n * 0.6) c.half = true;
@@ -986,6 +1004,7 @@ function raceLogic(dt) {
 }
 function lapsTotal() { if (!track.closed) return 0; if (mode.id === 'chrono') return 0; return map.laps || 3; }
 function lapDone(lt) {
+  if (window.LBH) LBH.lap(lt, mode, map, player); // classement mondial
   sess.lastLap = lt;
   if (lt < sess.lapBest) { sess.lapBest = lt; if (mode.id === 'chrono') { if (!sess.best || lt < sess.best) { sess.best = lt; store.set(bestKey(), lt); flash('Record du tour ! ' + fmt(lt), 2200); } else flash('Tour : ' + fmt(lt), 1800); } else flash('Meilleur tour : ' + fmt(lt), 1600); }
   else flash('Tour : ' + fmt(lt), 1600);
@@ -1158,6 +1177,7 @@ function showResults() {
     html = `<div class="big" style="font-size:64px">${fmt(t)}</div>` + (sess.split.length ? `<p class="tag">Intermédiaires : ${sess.split.map(fmt).join(' · ')}</p>` : '') + (sess.best && !rec ? `<p class="tag">Record : ${fmt(sess.best)}</p>` : '');
   }
   $('eTitle').textContent = title; $('eBody').innerHTML = html; $('oEnd').classList.add('on');
+  if (window.LBH) LBH.result(mode, map, p, mid === 'drift' ? Math.round(sess.drift + sess.combo) : p.finishT, cars.length); // classement mondial
 }
 
 // ---------------- Boucle principale ----------------
@@ -1185,30 +1205,43 @@ function frame(now) {
     renderer.render(scene, camera);
   } else {
     audioUpdate(null, 0, false);
-    spin += dt * 0.35; if (showroom) { showroom.userData.turn.rotation.y = spin; }
-    const narrow = innerWidth < 760;
-    camera.fov = 40; camera.near = 0.1; camera.updateProjectionMatrix();
-    camera.position.set(narrow ? 0 : -3.4, narrow ? 3.6 : 1.9, narrow ? 11 : 7.6); camera.lookAt(narrow ? 0 : -2.25, narrow ? -0.4 : 0.55, 0);
-    renderer.shadowMap.enabled = true;
-    renderer.render(showroom, camera); camera.near = 0.3;
+    lobby.update(dt, camera, curView, { accent: viewAccent() });
+    renderer.shadowMap.enabled = S.qual > 0;
+    renderer.render(showroom, camera); camera.near = 0.3; camera.far = 1500;
   }
 }
 
 // ---------------- Menus ----------------
 let paused = false;
-function show(id) { for (const s of document.querySelectorAll('.screen')) s.classList.toggle('on', s.id === id); }
+function show(id) { for (const s of document.querySelectorAll('.screen')) s.classList.toggle('on', s.id === id); curView = id; hoverAccent = null; hoverMode = null; hoverMap = null; document.body.dataset.view = id;
+  if (id === 'sMap' && lobby) lobby.showMap(selMap && selMode && selMap.modes.includes(selMode.id) ? selMap : MAPS.find(m => selMode && m.modes.includes(selMode.id))); lobbyInfo(); }
 function togglePause() { if (state !== 'race' && state !== 'done') return; paused = !paused; $('oPause').classList.toggle('on', paused); if (AU.ctx) paused ? AU.ctx.suspend() : AU.ctx.resume(); }
-function quitToMenu() { paused = false; state = 'menu'; for (const o of document.querySelectorAll('.over')) o.classList.remove('on'); $('hud').classList.remove('on'); $('touch').classList.remove('on'); camera.fov = 62; show('sMain'); }
+function quitToMenu() { paused = false; state = 'menu'; for (const o of document.querySelectorAll('.over')) o.classList.remove('on'); $('hud').classList.remove('on'); $('touch').classList.remove('on'); camera.fov = 62; renderModes(); show('sMain'); }
+function bestLine(modeId) { let n = 0; for (const m of MAPS) if (store.get('best_' + modeId + '_' + m.id, null) != null) n++; return n ? n + (n > 1 ? ' records' : ' record') : 'Aucun record'; }
 function renderModes() {
-  $('modeList').innerHTML = MODES.map((m, k) => `<button class="card" data-m="${m.id}"><span class="n">${k + 1}</span><h3>${m.name}</h3><p>${m.desc}</p></button>`).join('');
-  for (const b of $('modeList').children) b.onclick = () => { selMode = MODES.find(m => m.id === b.dataset.m); renderMaps(); show('sMap'); };
+  $('modeList').innerHTML = MODES.map((m, k) => `<button class="card mode" data-m="${m.id}" style="--acc:${window.Lobby3D.ACCENT[m.id]}"><span class="n"><svg viewBox="0 0 24 24" aria-hidden="true">${MODE_ICON[m.id] || ''}</svg></span><h3>${m.name}</h3><p>${m.desc}</p><em>${MAPS.filter(x => x.modes.includes(m.id)).length} cartes · ${bestLine(m.id)}</em></button>`).join('');
+  for (const b of $('modeList').children) { const md = MODES.find(m => m.id === b.dataset.m);
+    b.onclick = () => { selMode = md; renderMaps(); show('sMap'); };
+    b.onmouseenter = b.onfocus = () => { hoverAccent = md.id; hoverMode = md; lobbyInfo(); };
+    b.onmouseleave = b.onblur = () => { if (hoverMode === md) { hoverAccent = null; hoverMode = null; lobbyInfo(); } }; }
+}
+function trackThumb(m, cv, col) {
+  const T = trackOf(m), g = cv.getContext('2d'), w = cv.width, h = cv.height; let a = 1e9, b = -1e9, c = 1e9, d = -1e9;
+  for (let i = 0; i < T.n; i++) { a = Math.min(a, T.X[i]); b = Math.max(b, T.X[i]); c = Math.min(c, T.Z[i]); d = Math.max(d, T.Z[i]); }
+  const sc = Math.min((w - 16) / (b - a), (h - 16) / (d - c)), ox = w / 2 - (a + b) / 2 * sc, oy = h / 2 - (c + d) / 2 * sc;
+  g.clearRect(0, 0, w, h); g.lineJoin = g.lineCap = 'round';
+  for (const [lw, st] of [[7, 'rgba(0,0,0,.5)'], [3.2, col]]) { g.strokeStyle = st; g.lineWidth = lw; g.beginPath(); for (let i = 0; i < T.n; i += 3) { const x = ox + T.X[i] * sc, y = oy + T.Z[i] * sc; i ? g.lineTo(x, y) : g.moveTo(x, y); } if (T.closed) g.closePath(); g.stroke(); }
+  g.fillStyle = '#fff'; g.beginPath(); g.arc(ox + T.X[T.startI] * sc, oy + T.Z[T.startI] * sc, 4, 0, 7); g.fill();
 }
 function renderMaps() {
   $('cMode').textContent = selMode.name;
-  const list = MAPS.filter(m => m.modes.includes(selMode.id));
-  $('mapList').innerHTML = list.map((m, k) => { const b = store.get('best_' + selMode.id + '_' + m.id, null); const bs = b == null ? '' : selMode.id === 'drift' ? ' · Record ' + Math.round(b).toLocaleString('fr-FR') + ' pts' : ' · Record ' + fmt(b);
-    return `<button class="card" data-m="${m.id}"><span class="n">${k + 1}</span><h3>${m.name}</h3><p>${m.desc}<br>${m.closed ? 'Circuit' : 'Route ouverte'} · ${{ asphalt: 'asphalte', concrete: 'béton', dirt: 'terre', sand: 'sable' }[m.surface]}${bs}</p></button>`; }).join('');
-  for (const b of $('mapList').children) b.onclick = () => { selMap = MAPS.find(m => m.id === b.dataset.m); openGarage(); };
+  const list = MAPS.filter(m => m.modes.includes(selMode.id)), col = window.Lobby3D.ACCENT[selMode.id];
+  $('mapList').innerHTML = list.map((m, k) => { const b = store.get('best_' + selMode.id + '_' + m.id, null); const bs = b == null ? '' : '<span class="chip rec">Record ' + (selMode.id === 'drift' ? Math.round(b).toLocaleString('fr-FR') + ' pts' : fmt(b)) + '</span>';
+    return `<button class="card map" data-m="${m.id}" style="--acc:${col}"><canvas class="thumb" width="168" height="112"></canvas><h3>${m.name}</h3><p>${m.desc}</p><span class="chips"><span class="chip">${m.closed ? 'Circuit' : 'Route ouverte'}</span><span class="chip">${{ asphalt: 'Asphalte', concrete: 'Béton', dirt: 'Terre', sand: 'Sable' }[m.surface]}</span><span class="chip">${THEME_FR[m.theme] || ''}</span><span class="chip">${(trackOf(m).len / 1000).toFixed(1).replace('.', ',')} km</span>${bs}</span></button>`; }).join('');
+  for (const b of $('mapList').children) { const mp = MAPS.find(m => m.id === b.dataset.m); if (!mp) continue;
+    try { trackThumb(mp, b.querySelector('canvas'), col); } catch (e) {}
+    b.onclick = () => { selMap = mp; openGarage(); };
+    b.onmouseenter = b.onfocus = () => { hoverMap = mp; lobby.showMap(mp); lobbyInfo(); }; }
 }
 function openGarage() {
   { const al = allowedCats(), pref = al.includes(curCat) && selMode.id === 'chrono' ? curCat : (selMode.id === 'chrono' && (selMap.surface === 'dirt' || selMap.surface === 'sand') ? 'rally' : al[0]);
@@ -1219,7 +1252,7 @@ const perfCache = {};
 function carPerf(spec) {
   if (perfCache[spec.id]) return perfCache[spec.id];
   const c = new Car(spec, '#fff', false); c.auto = true; c.tc = true; let t = 0;
-  const flat = { ground(h, x, z) { const g = h.g || (h.g = { nx: 0, ny: 1, nz: 0, y: 0, lat: 0, tx: 0, tz: 1, wallD: 99, mu: 1.2, B: 10, roll: 0.012, dirt: 0 }); return g; } };
+  const flat = { ground(h, x, z) { const a = SURF.asphalt, g = h.g || (h.g = { nx: 0, ny: 1, nz: 0, y: 0, lat: 0, tx: 0, tz: 1, wallD: 99, surf: a, mu: a.mu, slide: a.slide, vs: a.vs, pa: a.pa, pk: a.pk, B: 10, roll: a.roll, dirt: 0 }); return g; } };
   for (let k = 0; k < 120; k++) c.step(DT, flat, { assist: 0 });
   c.inp.thr = 1; while (c.lon < 100 / 3.6 && t < 20) { c.step(DT, flat, { assist: 0 }); t += DT; }
   return perfCache[spec.id] = { t100: t, vmax: c.vmax * 3.6 };
@@ -1239,6 +1272,8 @@ function renderCars() {
   $('swatches').innerHTML = COLORS.map(c => `<button style="background:${c}" data-c="${c}" class="${c === selColor ? 'sel' : ''}" aria-label="Couleur ${c}"></button>`).join('');
   for (const b of $('swatches').children) b.onclick = () => { selColor = b.dataset.c; renderCars(); };
   $('bUnimport').style.display = imported[selCar.id] ? '' : 'none';
+  if ($('carChips')) $('carChips').innerHTML = [sp.hp + ' ch', sp.kg + ' kg', (sp.torque ? sp.torque + ' Nm' : ''), (sp.gears ? sp.gears.length + ' rapports' : ''), ({ i4: '4 cyl.', i4hi: '4 cyl. haut régime', i6: '6 en ligne', v6: 'V6', flat6: 'Flat 6', v8: 'V8', v10: 'V10', rotary: 'Rotatif' }[sp.engineType] || '') + (sp.turbo ? ' turbo' : '')].filter(Boolean).map(t => `<span class="chip">${t}</span>`).join('');
+  document.documentElement.style.setProperty('--acc', window.Lobby3D.ACCENT[selMode ? selMode.id : 'none']);
   showroomCar();
 }
 function cycleCar(d) { const list = CARS.filter(c => c.cat === curCat); const k = (list.indexOf(selCar) + d + list.length) % list.length; selCar = list[k]; selColor = selCar.color; renderCars(); }
@@ -1265,10 +1300,15 @@ $('oClose').onclick = () => { S.qual = +$('oQual').value; S.gear = $('oGear').va
   store.set('opts', S); applyQuality(); if (player) { player.auto = S.gear === 'auto'; player.abs = !!S.abs; player.tc = !!S.tc; } if (!S.sound && AU.ctx) audioUpdate(null, 0, false); $('oOpts').classList.remove('on'); };
 $('bKeys').onclick = () => $('oKeys').classList.add('on'); $('kClose').onclick = () => $('oKeys').classList.remove('on');
 function alertBox(t) { $('eTitle').textContent = 'Oups'; $('eBody').textContent = t; $('oEnd').classList.add('on'); }
+{ let px = null; canvas.addEventListener('pointerdown', e => { if (state !== 'menu') return; px = e.clientX; try { canvas.setPointerCapture(e.pointerId); } catch (er) {} document.body.classList.add('grab'); });
+  canvas.addEventListener('pointermove', e => { if (state !== 'menu') return; if (px != null) { lobby.drag(e.clientX - px); px = e.clientX; } });
+  const up = () => { if (px != null) { px = null; lobby.release(); document.body.classList.remove('grab'); } }; canvas.addEventListener('pointerup', up); canvas.addEventListener('pointercancel', up);
+  addEventListener('pointermove', e => { if (state === 'menu' && lobby && e.pointerType === 'mouse') lobby.pointer(e.clientX / innerWidth * 2 - 1, e.clientY / innerHeight * 2 - 1); }); }
+document.addEventListener('mouseover', e => { const b = e.target.closest && e.target.closest('#bNet'); if (b && curView === 'sMain' && hoverAccent !== 'net') { hoverAccent = 'net'; hoverMode = { id: 'net', name: 'Multijoueur', desc: 'Crée un salon et roule avec tes potes.' }; lobbyInfo(); } else if (!b && hoverAccent === 'net' && curView === 'sMain') { hoverAccent = null; hoverMode = null; lobbyInfo(); } });
 addEventListener('keydown', e => { if (state === 'menu' && e.code === 'Escape') { for (const o of document.querySelectorAll('.over')) o.classList.remove('on'); } });
 
 // démarrage
-makeTextures(); applyQuality(); showroom = buildShowroom(); renderModes(); showroomCar();
+makeTextures(); applyQuality(); showroom = buildShowroom(); renderModes(); showroomCar(); show('sMain');
 $('boot').remove();
 requestAnimationFrame(frame);
 window.__game = { camera, get cars() { return cars; }, get track() { return track; }, get player() { return player; }, startRace, setSel(m, mp, c) { selMode = MODES.find(x => x.id === m); selMap = MAPS.find(x => x.id === mp); selCar = CARS.find(x => x.id === c); selColor = selCar.color; }, carPerf, keys, Track, MAPS, scene: () => scene,
