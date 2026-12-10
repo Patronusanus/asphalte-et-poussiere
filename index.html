@@ -1,0 +1,206 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no">
+<title>Asphalte & Poussière</title>
+<meta name="claude:search" content="Jeu de voiture 3D jouable dans le navigateur, avec modes course, drift, touge, rallye et contre-la-montre. On choisit un mode, une carte parmi sept (circuit, ville de nuit, docks, cols de montagne, forêt, canyon) et une voiture inventée parmi seize, puis on pilote au clavier, à la manette ou au tactile, seul ou en ligne avec un ami dans un salon rejoint par code. Style course automobile arcade-simulation, rendu low-poly avec mini-carte et compteur.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:ital,wght@0,600;0,800;1,800&family=Barlow:wght@400;600&display=swap" rel="stylesheet">
+<style>
+/*
+VOICE: paddock de course, nerveux mais lisible ; tout sert à piloter.
+IDEA: le panneau de stand et la plaque de numéro de course : bandeaux pleins, chiffres énormes en italique.
+PICTURE: la scène 3D elle-même, plein écran ; au menu, la voiture choisie tourne sur une plateforme.
+COLOUR and TYPE: asphalte #17181c, blanc craie, rouge drapeau #e8322b ; Barlow Condensed 800 italique + Barlow.
+LAYOUT: menus en colonne à gauche sur la scène, HUD aux coins, empilé au-dessous de 600px.
+*/
+:root{--bg:#17181c;--ink:#f4f2ee;--mute:#a7a8ad;--red:#e8322b;--panel:rgba(18,19,23,.86);--line:rgba(255,255,255,.12)}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font:16px/1.5 Barlow,system-ui,sans-serif;overflow:hidden;-webkit-user-select:none;user-select:none;touch-action:none}
+canvas#c{position:fixed;inset:0;width:100%;height:100%;display:block}
+h1,h2,h3,.big{font-family:"Barlow Condensed",Impact,sans-serif;font-style:italic;font-weight:800;margin:0;line-height:1.05}
+button{font:600 16px Barlow,sans-serif;color:var(--ink);background:#26282e;border:1px solid var(--line);border-radius:6px;min-height:44px;padding:8px 16px;cursor:pointer}
+button:hover{background:#30333a}button:focus-visible{outline:3px solid #fff;outline-offset:2px}
+button.go{background:var(--red);border-color:var(--red);font:800 italic 24px "Barlow Condensed",sans-serif;padding:8px 28px}
+button.go:hover{background:#ff4a3f}
+#boot{position:fixed;inset:0;display:grid;place-items:center;background:var(--bg);z-index:50;font:800 italic 28px "Barlow Condensed",sans-serif}
+.screen{position:fixed;inset:0;display:none;z-index:10}
+.screen.on{display:block}
+.side{position:absolute;left:0;top:0;bottom:0;width:min(560px,100%);background:linear-gradient(90deg,var(--panel) 70%,rgba(18,19,23,0));padding:clamp(18px,3vw,40px);overflow-y:auto;display:flex;flex-direction:column;gap:14px}
+.logo{font-size:clamp(40px,6vw,64px);line-height:.92}
+.logo span{color:var(--red)}
+.tag{color:var(--mute);margin:0}
+.crumbs{display:flex;gap:8px;flex-wrap:wrap;font-size:14px;color:var(--mute)}
+.crumbs b{color:var(--ink)}
+.list{display:grid;gap:8px}
+.card{display:grid;grid-template-columns:auto 1fr;gap:2px 14px;text-align:left;padding:10px 14px;border-left:4px solid transparent}
+.card .n{grid-row:span 2;font:800 italic 30px "Barlow Condensed",sans-serif;color:var(--red);align-self:center;width:1.3em}
+.card h3{font-size:24px}.card p{margin:0;color:var(--mute);font-size:14px}
+.card.sel{border-left-color:var(--red);background:#2d2f36}
+.tabs{display:flex;gap:6px;flex-wrap:wrap}
+.tabs button{padding:6px 12px;min-height:40px}
+.tabs button.sel{background:var(--ink);color:#111}
+.stats{display:grid;grid-template-columns:7.5em 1fr auto;gap:6px 10px;align-items:center;font-size:14px}
+.bar{height:8px;background:#30323a;border-radius:4px;overflow:hidden}.bar i{display:block;height:100%;background:var(--red)}
+.swatches{display:flex;gap:8px;flex-wrap:wrap}
+.swatches button{width:36px;min-height:36px;height:36px;padding:0;border-radius:50%;border:2px solid var(--line)}
+.swatches button.sel{border:3px solid #fff}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+.spacer{flex:1}
+.opt{display:grid;grid-template-columns:1fr auto;gap:8px;align-items:center}
+.opt select{font:16px Barlow;background:#26282e;color:var(--ink);border:1px solid var(--line);border-radius:6px;min-height:44px;padding:0 10px}
+.keys{font-size:14px;color:var(--mute);display:grid;grid-template-columns:auto 1fr;gap:2px 12px}
+kbd{font:600 13px Barlow;background:#30323a;border-radius:4px;padding:1px 6px;color:var(--ink)}
+/* HUD */
+#hud{position:fixed;inset:0;pointer-events:none;display:none;z-index:5}
+#hud.on{display:block}
+.tl{position:absolute;left:12px;top:12px;display:grid;gap:2px;text-shadow:0 2px 6px #000;background:rgba(12,12,15,.55);padding:8px 14px 10px;border-left:4px solid var(--red);border-radius:4px;min-width:150px}
+.tl .big{font-size:42px}
+.tl small{color:#ddd;font-size:14px}
+#mini{position:absolute;right:12px;top:12px;width:170px;height:170px;border-radius:50%;background:rgba(10,10,12,.55);border:2px solid rgba(255,255,255,.18)}
+#speedo{position:absolute;right:16px;bottom:14px;text-align:right;text-shadow:0 2px 8px #000}
+#speedo .big{font-size:76px;line-height:.9}
+#speedo .u{font:600 14px Barlow;color:#ddd}
+#rpm{width:230px;height:10px;background:rgba(255,255,255,.15);border-radius:5px;overflow:hidden;margin-left:auto;margin-top:6px}
+#tyres{display:grid;grid-template-columns:repeat(2,9px);grid-gap:3px 14px;justify-content:end;margin-top:7px;position:relative}
+#tyres span{width:9px;height:15px;border-radius:3px;background:#3c8;box-shadow:0 0 4px #000}
+#tyres b{position:absolute;right:46px;top:8px;font:600 12px Barlow,sans-serif;color:#9cf}
+#rpm i{display:block;height:100%;width:0;background:linear-gradient(90deg,#fff 0 70%,#ffcc33 80%,var(--red) 92%)}
+#gear{font-size:40px;margin-right:12px;color:var(--red)}
+#msg{position:absolute;left:0;right:0;top:22%;text-align:center;font:800 italic clamp(48px,10vw,120px) "Barlow Condensed",sans-serif;text-shadow:0 4px 18px #000;opacity:0;transition:opacity .25s}
+#sub{position:absolute;left:0;right:0;top:calc(22% + clamp(56px,11vw,130px));text-align:center;font:800 italic 30px "Barlow Condensed",sans-serif;text-shadow:0 3px 10px #000}
+#drift{position:absolute;left:0;right:0;top:12px;text-align:center;font:800 italic 40px "Barlow Condensed",sans-serif;text-shadow:0 3px 10px #000}
+#drift small{display:block;font-size:22px;color:#ffcc33}
+#note{position:absolute;left:50%;transform:translateX(-50%);top:78px;padding:6px 18px;background:rgba(10,10,12,.7);border-left:4px solid var(--red);font:800 italic 30px "Barlow Condensed",sans-serif;display:none}
+#fps{position:absolute;left:14px;bottom:10px;font-size:12px;color:#aaa}
+/* touch */
+#touch{position:fixed;inset:auto 0 0 0;height:180px;display:none;z-index:6}
+#touch.on{display:block}
+#touch button{position:absolute;bottom:18px;width:78px;height:78px;border-radius:50%;background:rgba(255,255,255,.14);border:2px solid rgba(255,255,255,.3);font:800 italic 20px "Barlow Condensed";touch-action:none}
+#touch .tL{left:14px}#touch .tR{left:104px}
+#touch .tG{right:14px;bottom:70px;background:rgba(232,50,43,.45)}#touch .tB{right:104px}#touch .tH{right:104px;bottom:104px;width:64px;height:64px}
+#touch .tP{left:14px;bottom:110px;width:54px;height:54px}
+/* overlay */
+.over{position:fixed;inset:0;display:none;z-index:20;background:rgba(10,10,12,.62);place-items:center;padding:16px}
+.over.on{display:grid}
+.box{background:var(--bg);border:1px solid var(--line);border-top:4px solid var(--red);border-radius:8px;padding:24px;width:min(460px,100%);display:grid;gap:12px;max-height:90vh;overflow:auto}
+table{border-collapse:collapse;width:100%;font-size:15px}td{padding:5px 6px;border-bottom:1px solid var(--line)}td.r{text-align:right;white-space:nowrap}
+tr.me td{color:var(--red);font-weight:600}
+@media(max-width:600px){.side{width:100%;background:var(--panel)}#mini{width:110px;height:110px}#speedo .big{font-size:52px}#rpm{width:150px}.tl .big{font-size:30px}#speedo{bottom:200px}#touch.on~#hud #speedo{bottom:200px}}
+</style>
+</head>
+<body>
+<div id="boot">Chargement du moteur…</div>
+<canvas id="c"></canvas>
+
+<section class="screen on" id="sMain">
+  <div class="side">
+    <h1 class="logo">ASPHALTE<br><span>&amp; POUSSIÈRE</span></h1>
+    <p class="tag">Course, drift, touge et rallye. Choisis ta discipline.</p>
+    <div class="list" id="modeList"></div>
+    <div class="spacer"></div>
+    <div class="row"><button id="bOpts">Options</button><button id="bKeys">Commandes</button></div>
+  </div>
+</section>
+
+<section class="screen" id="sMap">
+  <div class="side">
+    <div class="crumbs"><span>Mode :</span><b id="cMode"></b></div>
+    <h2 style="font-size:44px">Choisis la carte</h2>
+    <div class="list" id="mapList"></div>
+    <div class="spacer"></div>
+    <div class="row"><button data-back="sMain">Retour</button></div>
+  </div>
+</section>
+
+<section class="screen" id="sCar">
+  <div class="side">
+    <div class="crumbs"><span>Mode :</span><b id="cMode2"></b><span>· Carte :</span><b id="cMap"></b></div>
+    <h2 style="font-size:44px">Le garage</h2>
+    <div class="tabs" id="catTabs"></div>
+    <div class="row">
+      <button id="prevCar" aria-label="Voiture précédente">◀</button>
+      <div style="flex:1;text-align:center"><h3 id="carName" style="font-size:34px"></h3><div id="carSub" style="color:var(--mute);font-size:14px"></div></div>
+      <button id="nextCar" aria-label="Voiture suivante">▶</button>
+    </div>
+    <p id="carDesc" class="tag"></p>
+    <div class="stats" id="carStats"></div>
+    <div class="swatches" id="swatches"></div>
+    <div class="row"><button id="bImport">Importer un modèle .glb</button><button id="bUnimport">Retirer</button><input type="file" id="fImport" accept=".glb,.gltf" hidden></div>
+    <p class="tag" id="impInfo" style="font-size:14px"></p>
+    <div class="spacer"></div>
+    <div class="row"><button data-back="sMap">Retour</button><span class="spacer"></span><button class="go" id="bGo">PILOTER</button></div>
+  </div>
+</section>
+
+<div id="hud">
+  <div class="tl"><small id="hLabel">Position</small><div class="big" id="hPos">1/6</div><small id="hLap">Tour 1/3</small><small id="hTime">0:00.000</small><small id="hBest"></small></div>
+  <canvas id="mini" width="340" height="340"></canvas>
+  <div id="drift"></div>
+  <div id="msg"></div><div id="sub"></div>
+  <div id="note"></div>
+  <div id="speedo"><div class="row" style="justify-content:flex-end;align-items:baseline"><span class="big" id="gear">1</span><span class="big" id="spd">0</span></div><div class="u">km/h</div><div id="rpm"><i></i></div><div id="tyres" title="Température des pneus (bleu = froids, vert = idéal, rouge = surchauffe)"><span></span><span></span><span></span><span></span><b id="boost"></b></div></div>
+  <div id="fps"></div>
+</div>
+
+<div id="touch">
+  <button class="tL" data-k="left">◀</button><button class="tR" data-k="right">▶</button>
+  <button class="tG" data-k="up">GAZ</button><button class="tB" data-k="down">FREIN</button><button class="tH" data-k="hb">FAM</button>
+  <button class="tP" data-k="pause">II</button>
+</div>
+
+<div class="over" id="oPause"><div class="box">
+  <h2 style="font-size:40px">Pause</h2>
+  <button id="pResume">Reprendre</button><button id="pRestart">Recommencer</button><button id="pOpts">Options</button><button id="pQuit">Quitter vers le menu</button>
+</div></div>
+
+<div class="over" id="oEnd"><div class="box">
+  <h2 style="font-size:40px" id="eTitle">Arrivée</h2>
+  <div id="eBody"></div>
+  <div class="row"><button id="eRestart">Rejouer</button><span class="spacer"></span><button class="go" id="eMenu">Menu</button></div>
+</div></div>
+
+<div class="over" id="oOpts"><div class="box">
+  <h2 style="font-size:40px">Options</h2>
+  <label class="opt">Qualité graphique<select id="oQual"><option value="0">Basse</option><option value="1">Moyenne</option><option value="2">Haute</option></select></label>
+  <label class="opt">Boîte de vitesses<select id="oGear"><option value="auto">Automatique</option><option value="man">Manuelle</option></select></label>
+  <label class="opt">Aide à la conduite<select id="oAssist"><option value="1">Forte (recommandée)</option><option value="0.5">Légère</option><option value="0">Désactivée (simulation)</option></select></label>
+  <p class="note" style="font:500 13px Barlow;color:#aab;margin:-4px 0 10px;max-width:420px">Avec l'aide, l'ESP rattrape les glisses non voulues. Pour drifter, contre-braque ou donne un coup de frein à main : l'aide te laisse faire. Les pneus chauffent (voyants près du compteur) et accrochent mieux autour de 85 °C.</p>
+  <label class="opt">ABS<select id="oAbs"><option value="1">Activé</option><option value="0">Désactivé</option></select></label>
+  <label class="opt">Antipatinage<select id="oTc"><option value="1">Activé</option><option value="0">Désactivé</option></select></label>
+  <label class="opt">Niveau des adversaires<select id="oDiff"><option value="0.86">Facile</option><option value="0.94">Normal</option><option value="1.0">Difficile</option></select></label>
+  <label class="opt">Son<select id="oSound"><option value="1">Activé</option><option value="0">Coupé</option></select></label>
+  <label class="opt">Afficher les FPS<select id="oFps"><option value="0">Non</option><option value="1">Oui</option></select></label>
+  <button class="go" id="oClose">OK</button>
+</div></div>
+
+<div class="over" id="oKeys"><div class="box">
+  <h2 style="font-size:40px">Commandes</h2>
+  <div class="keys">
+    <kbd>↑ / Z / W</kbd><span>Accélérer</span>
+    <kbd>↓ / S</kbd><span>Freiner, marche arrière</span>
+    <kbd>← → / Q D / A D</kbd><span>Diriger</span>
+    <kbd>Espace</kbd><span>Frein à main (pour lancer un drift)</span>
+    <kbd>Maj / Ctrl</kbd><span>Monter / descendre un rapport (boîte manuelle)</span>
+    <kbd>C</kbd><span>Changer de caméra</span>
+    <kbd>R</kbd><span>Remettre la voiture sur la route</span>
+    <kbd>Échap / P</kbd><span>Pause</span>
+    <kbd>F</kbd><span>Plein écran</span>
+  </div>
+  <p class="tag">Manette : stick gauche pour diriger, gâchettes pour gaz et frein, A pour le frein à main, X/B pour les rapports. Sur téléphone, des boutons tactiles apparaissent.</p>
+  <button class="go" id="kClose">OK</button>
+</div></div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="data.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/GLTFLoader.js"></script>
+<script src="physics.js"></script>
+<script src="sound.js"></script>
+<script src="cars3d.js"></script>
+<script src="game.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js"></script>
+<script src="p2p.js"></script>
+<script src="net.js"></script>
+</body>
+</html>
