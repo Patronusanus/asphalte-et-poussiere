@@ -64,7 +64,7 @@ kbd{font:600 13px Barlow;background:#30323a;border-radius:4px;padding:1px 6px;co
 #speedo .u{font:600 14px Barlow;color:#ddd}
 #rpm{width:230px;height:10px;background:rgba(255,255,255,.15);border-radius:5px;overflow:hidden;margin-left:auto;margin-top:6px}
 #tyres{display:grid;grid-template-columns:repeat(2,9px);grid-gap:3px 14px;justify-content:end;margin-top:7px;position:relative}
-#tyres span{width:9px;height:15px;border-radius:3px;background:#3c8;box-shadow:0 0 4px #000}
+#tyres span{transform-origin:50% 100%;transition:transform .1s;width:9px;height:15px;border-radius:3px;background:#3c8;box-shadow:0 0 4px #000}
 #tyres b{position:absolute;right:46px;top:8px;font:600 12px Barlow,sans-serif;color:#9cf}
 #rpm i{display:block;height:100%;width:0;background:linear-gradient(90deg,#fff 0 70%,#ffcc33 80%,var(--red) 92%)}
 #gear{font-size:40px;margin-right:12px;color:var(--red)}
@@ -73,7 +73,25 @@ kbd{font:600 13px Barlow;background:#30323a;border-radius:4px;padding:1px 6px;co
 #drift{position:absolute;left:0;right:0;top:12px;text-align:center;font:800 italic 40px "Barlow Condensed",sans-serif;text-shadow:0 3px 10px #000}
 #drift small{display:block;font-size:22px;color:#ffcc33}
 #note{position:absolute;left:50%;transform:translateX(-50%);top:78px;padding:6px 18px;background:rgba(10,10,12,.7);border-left:4px solid var(--red);font:800 italic 30px "Barlow Condensed",sans-serif;display:none}
-#fps{position:absolute;left:14px;bottom:10px;font-size:12px;color:#aaa}
+#fps{position:fixed;left:10px;bottom:8px;z-index:30;pointer-events:none;font:600 13px Barlow,sans-serif;color:#e8e8e8;text-shadow:0 1px 3px #000;white-space:pre}#fps:empty{display:none}
+#fps{left:50%;bottom:auto;top:6px;transform:translateX(-50%);text-align:center}#hud.on~#fps{left:10px;top:auto;bottom:8px;transform:none;text-align:left}
+.box.wide{width:min(720px,100%)}
+.ogrid{display:grid;grid-template-columns:1fr 1fr;gap:8px 22px}
+.fovr span{display:flex;align-items:center;gap:10px}.fovr input{width:190px;accent-color:#ff6a2a}.fovr b{min-width:44px;font:600 16px Barlow;text-align:right}
+.ogrid .opt select{min-width:0;max-width:190px}
+@media(max-width:640px){.ogrid{grid-template-columns:1fr}}
+.presets{display:grid;grid-template-columns:repeat(6,1fr);gap:6px}
+.presets button{padding:6px 4px;min-height:52px;display:grid;place-content:center;line-height:1.1;font-size:15px}
+.presets button small{font-size:11px;color:var(--mute);font-weight:500}
+.presets button.sel{background:var(--red);color:#fff;border-color:var(--red)}.presets button.sel small{color:#fff}
+.presets button[disabled]{opacity:.45}.presets button[disabled].sel{opacity:1}
+@media(max-width:640px){.presets{grid-template-columns:repeat(3,1fr)}}
+.gpuline{display:flex;gap:10px;align-items:center;flex-wrap:wrap;font-size:13px;color:var(--mute)}.gpuline span{flex:1;min-width:200px}
+button.mini{min-height:34px;padding:4px 10px;font-size:14px}
+.gnote{font:500 13px Barlow;color:#aab;margin:4px 0 0}
+.otab{display:grid;gap:12px}.otab[hidden]{display:none}
+#lagHint{position:absolute;left:50%;bottom:24px;transform:translateX(-50%);display:none;gap:10px;align-items:center;padding:8px 10px 8px 16px;background:rgba(10,10,12,.85);border-left:4px solid #ffcc33;border-radius:4px;pointer-events:auto;font-size:15px;z-index:7}
+#lagHint.on{display:flex}#lagHint button{min-height:34px;padding:4px 12px;font-size:14px}
 /* touch */
 #touch{position:fixed;inset:auto 0 0 0;height:180px;display:none;z-index:6}
 #touch.on{display:block}
@@ -197,8 +215,8 @@ body[data-view=race] #lobbyTag{display:none}
   <div id="drift"></div>
   <div id="msg"></div><div id="sub"></div>
   <div id="note"></div>
-  <div id="speedo"><div class="row" style="justify-content:flex-end;align-items:baseline"><span class="big" id="gear">1</span><span class="big" id="spd">0</span></div><div class="u">km/h</div><div id="rpm"><i></i></div><div id="tyres" title="Température des pneus (bleu = froids, vert = idéal, rouge = surchauffe)"><span></span><span></span><span></span><span></span><b id="boost"></b></div></div>
-  <div id="fps"></div>
+  <div id="speedo"><div class="row" style="justify-content:flex-end;align-items:baseline"><span class="big" id="gear">1</span><span class="big" id="spd">0</span></div><div class="u">km/h</div><div id="rpm"><i></i></div><div id="tyres" title="Pneus : couleur = température (bleu = froids, vert = idéal, rouge = surchauffe), hauteur = charge (transfert de masse)"><span></span><span></span><span></span><span></span><b id="boost"></b></div></div>
+  <div id="lagHint"><span id="lagTxt">Ça rame ?</span><button id="lagYes">Baisser les graphismes</button><button id="lagNo">Non merci</button></div>
 </div>
 
 <div id="touch">
@@ -212,15 +230,36 @@ body[data-view=race] #lobbyTag{display:none}
   <button id="pResume">Reprendre</button><button id="pRestart">Recommencer</button><button id="pOpts">Options</button><button id="pQuit">Quitter vers le menu</button>
 </div></div>
 
+<div id="fps"></div>
 <div class="over" id="oEnd"><div class="box">
   <h2 style="font-size:40px" id="eTitle">Arrivée</h2>
   <div id="eBody"></div>
   <div class="row"><button id="eRestart">Rejouer</button><span class="spacer"></span><button class="go" id="eMenu">Menu</button></div>
 </div></div>
 
-<div class="over" id="oOpts"><div class="box">
+<div class="over" id="oOpts"><div class="box wide">
   <h2 style="font-size:40px">Options</h2>
-  <label class="opt">Qualité graphique<select id="oQual"><option value="0">Basse</option><option value="1">Moyenne</option><option value="2">Haute</option></select></label>
+  <div class="tabs" id="oTabs"><button data-t="g" class="sel">Graphismes</button><button data-t="c">Conduite et son</button><button data-t="v">Caméra</button></div>
+  <div class="otab" id="tabG">
+    <div class="gpuline"><span id="gGpu">Carte graphique : …</span><button id="gAuto" class="mini">Détecter automatiquement</button></div>
+    <div class="presets" id="gPresets"><button data-p="0">Très bas<small>PC faible</small></button><button data-p="1">Bas</button><button data-p="2">Moyen</button><button data-p="3">Haut</button><button data-p="4">Ultra</button><button data-p="-1" disabled>Perso</button></div>
+    <div class="ogrid">
+      <label class="opt">Résolution de rendu<select id="gRes"><option value="0.4">40 %</option><option value="0.5">50 %</option><option value="0.6">60 %</option><option value="0.7">70 %</option><option value="0.85">85 %</option><option value="1">100 %</option><option value="1.25">125 %</option><option value="1.5">150 %</option><option value="2">200 %</option></select></label>
+      <label class="opt">Résolution dynamique<select id="gDyn"><option value="1">Oui (baisse si ça rame)</option><option value="0">Non</option></select></label>
+      <label class="opt">Ombres<select id="gShadow"><option value="0">Désactivées</option><option value="1">Basses</option><option value="2">Moyennes</option><option value="3">Hautes</option><option value="4">Ultra</option></select></label>
+      <label class="opt">Distance d'affichage<select id="gDist"><option value="0.45">Très courte</option><option value="0.6">Courte</option><option value="0.85">Moyenne</option><option value="1">Longue</option><option value="1.2">Très longue</option></select></label>
+      <label class="opt">Densité du décor<select id="gDens"><option value="0.15">Minimale</option><option value="0.35">Faible</option><option value="0.7">Moyenne</option><option value="1">Élevée</option><option value="1.3">Maximale</option></select></label>
+      <label class="opt">Matériaux<select id="gMat"><option value="0">Simples (rapide)</option><option value="1">Standard</option><option value="2">Complets (vernis)</option></select></label>
+      <label class="opt">Reflets<select id="gRefl"><option value="0">Désactivés</option><option value="1">Activés</option></select></label>
+      <label class="opt">Fumée et poussière<select id="gFx"><option value="0">Minimum</option><option value="1">Réduites</option><option value="2">Complètes</option></select></label>
+      <label class="opt">Anticrénelage<select id="gAa"><option value="0">Désactivé</option><option value="1">Activé</option></select></label>
+      <label class="opt">Limite d'images/s<select id="gCap"><option value="0">Aucune</option><option value="30">30 FPS</option><option value="60">60 FPS</option><option value="120">120 FPS</option></select></label>
+      <label class="opt">Compteur FPS<select id="oFps"><option value="0">Caché</option><option value="1">FPS</option><option value="2">FPS + détails</option></select></label>
+      <label class="opt">Conseil si ça rame<select id="gHint"><option value="1">Oui</option><option value="0">Non</option></select></label>
+    </div>
+    <p class="note gnote" id="gNote">Les ombres, le décor et les matériaux changent au prochain départ. L'anticrénelage change au prochain chargement de la page.</p>
+  </div>
+  <div class="otab" id="tabC" hidden>
   <label class="opt">Boîte de vitesses<select id="oGear"><option value="auto">Automatique</option><option value="man">Manuelle</option></select></label>
   <label class="opt">Aide à la conduite<select id="oAssist"><option value="1">Forte (recommandée)</option><option value="0.5">Légère</option><option value="0">Désactivée (simulation)</option></select></label>
   <p class="note" style="font:500 13px Barlow;color:#aab;margin:-4px 0 10px;max-width:420px">Avec l'aide, l'ESP rattrape les glisses non voulues. Pour drifter, contre-braque ou donne un coup de frein à main : l'aide te laisse faire. Les pneus chauffent (voyants près du compteur) et accrochent mieux autour de 85 °C.</p>
@@ -228,7 +267,11 @@ body[data-view=race] #lobbyTag{display:none}
   <label class="opt">Antipatinage<select id="oTc"><option value="1">Activé</option><option value="0">Désactivé</option></select></label>
   <label class="opt">Niveau des adversaires<select id="oDiff"><option value="0.86">Facile</option><option value="0.94">Normal</option><option value="1.0">Difficile</option></select></label>
   <label class="opt">Son<select id="oSound"><option value="1">Activé</option><option value="0">Coupé</option></select></label>
-  <label class="opt">Afficher les FPS<select id="oFps"><option value="0">Non</option><option value="1">Oui</option></select></label>
+  </div>
+  <div class="otab" id="tabV" hidden>
+  <label class="opt fovr">Poursuite<span><input type="range" id="fov0" min="40" max="100" step="1"><b id="fovV0"></b></span></label><label class="opt fovr">Poursuite lointaine<span><input type="range" id="fov1" min="40" max="100" step="1"><b id="fovV1"></b></span></label><label class="opt fovr">Capot<span><input type="range" id="fov2" min="35" max="95" step="1"><b id="fovV2"></b></span></label><label class="opt fovr">Cockpit<span><input type="range" id="fov3" min="35" max="95" step="1"><b id="fovV3"></b></span></label>
+  <p class="note" style="font:500 13px Barlow;color:#aab;margin:4px 0 10px;max-width:420px">Champ de vision de base pour chaque caméra (il s'élargit un peu avec la vitesse). En course : <b>C</b> change de vue, <b>Page préc. / Page suiv.</b> (ou pavé numérique + / −) règle le FOV de la vue active. Conseil simulation : 50 à 60° en cockpit sur un écran de bureau.</p>
+  </div>
   <button class="go" id="oClose">OK</button>
 </div></div>
 
@@ -240,7 +283,8 @@ body[data-view=race] #lobbyTag{display:none}
     <kbd>← → / Q D / A D</kbd><span>Diriger</span>
     <kbd>Espace</kbd><span>Frein à main (pour lancer un drift)</span>
     <kbd>Maj / Ctrl</kbd><span>Monter / descendre un rapport (boîte manuelle)</span>
-    <kbd>C</kbd><span>Changer de caméra</span>
+    <kbd>C</kbd><span>Changer de caméra (poursuite, lointaine, capot, cockpit)</span>
+    <kbd>Page préc. / suiv.</kbd><span>Régler le FOV de la caméra active</span>
     <kbd>R</kbd><span>Remettre la voiture sur la route</span>
     <kbd>Échap / P</kbd><span>Pause</span>
     <kbd>F</kbd><span>Plein écran</span>
@@ -257,6 +301,7 @@ body[data-view=race] #lobbyTag{display:none}
 <script src="cars3d.js"></script>
 <script src="lobby.js"></script>
 <script src="game.js"></script>
+<script src="livre.js"></script>
 <script src="leaderboard.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js"></script>
 <script src="p2p.js"></script>

@@ -19,22 +19,74 @@ function fbm(x, z) { return vnoise(x, z) * 0.55 + vnoise(x * 2.1, z * 2.1) * 0.2
 const store = { get(k, d) { try { const v = localStorage.getItem('ap_' + k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } },
   set(k, v) { try { localStorage.setItem('ap_' + k, JSON.stringify(v)); } catch (e) {} } };
 const S = Object.assign({ qual: 1, gear: 'auto', assist: 0.5, abs: 1, tc: 1, diff: 0.94, sound: 1, fps: 0 }, store.get('opts', {}));
+if (!Array.isArray(S.fov) || S.fov.length !== 4) S.fov = [62, 62, 58, 56]; // FOV de base par vue : poursuite, poursuite lointaine, capot, cockpit
+const CAM_FR = ['Poursuite', 'Poursuite lointaine', 'Capot', 'Cockpit'];
+function nextCam() { camMode = (camMode + 1) % 4; msg('Caméra : ' + CAM_FR[camMode] + ' · FOV ' + S.fov[camMode] + '°', 1200); }
+function fovStep(d) { S.fov[camMode] = clamp(S.fov[camMode] + d, 35, 100); store.set('opts', S); msg(CAM_FR[camMode] + ' · FOV ' + S.fov[camMode] + '°', 1200); }
 if ((S.v || 0) < 5) { S.assist = 1; S.abs = 1; S.tc = 1; S.gear = 'auto'; S.v = 5; } // v5 : aides fortes par défaut
-if (!store.get('opts', null) && (window.devicePixelRatio || 1) <= 1 && innerWidth > 1300) S.qual = 2;
+// ---------------- Réglages graphiques (préréglages + options séparées) ----------------
+const GFX_KEYS = ['res', 'dyn', 'shadow', 'dist', 'dens', 'mat', 'refl', 'fx', 'aa'];
+const GFX_PRESETS = [ // 0 Très bas, 1 Bas, 2 Moyen, 3 Haut, 4 Ultra
+  { res: 0.5, dyn: 1, shadow: 0, dist: 0.45, dens: 0.15, mat: 0, refl: 0, fx: 0, aa: 0 },
+  { res: 0.7, dyn: 1, shadow: 0, dist: 0.6, dens: 0.35, mat: 1, refl: 0, fx: 1, aa: 0 },
+  { res: 1, dyn: 1, shadow: 2, dist: 0.85, dens: 0.7, mat: 2, refl: 1, fx: 2, aa: 1 },
+  { res: 1.25, dyn: 1, shadow: 3, dist: 1, dens: 1, mat: 2, refl: 1, fx: 2, aa: 1 },
+  { res: 1.5, dyn: 0, shadow: 4, dist: 1.2, dens: 1.3, mat: 2, refl: 1, fx: 2, aa: 1 }];
+const PRESET_FR = ['Très bas', 'Bas', 'Moyen', 'Haut', 'Ultra'];
+function gpuName() { let n = ''; try { const c = document.createElement('canvas'), gl = c.getContext('webgl') || c.getContext('experimental-webgl');
+  if (gl) { const e = gl.getExtension('WEBGL_debug_renderer_info'); n = String(e ? gl.getParameter(e.UNMASKED_RENDERER_WEBGL) : gl.getParameter(gl.RENDERER)); const l = gl.getExtension('WEBGL_lose_context'); if (l) l.loseContext(); } } catch (e) {} return n; }
+function gpuShort(n) { n = n || 'inconnue'; const m = /^ANGLE \(([^,]+), (.+?)(, [^,]*)?\)$/.exec(n); if (m) n = m[2]; return n.replace(/ (Direct3D|vs_|OpenGL|Metal|\(0x).*$/i, '').replace(/\((R|TM)\)/g, '').trim(); }
+function guessPreset(name) { // PC faible (GPU intégré ancien, peu de cœurs/mémoire, rendu logiciel) → préréglage bas
+  const n = (name || '').toLowerCase(), cores = navigator.hardwareConcurrency || 4, mem = navigator.deviceMemory || 8;
+  const mobile = /android|iphone|ipad|mobile/i.test(navigator.userAgent);
+  let p;
+  if (/swiftshader|llvmpipe|softpipe|basic render|software|virtualbox|vmware/.test(n)) p = 0;
+  else if (/geforce|nvidia|quadro|rtx|gtx|radeon ?rx|radeon pro|\barc\b|apple m\d (pro|max|ultra)/.test(n)) p = /\b(mx|gt) ?\d/.test(n) ? 2 : 3;
+  else if (/iris|apple|adreno.{0,8}[6-9]\d\d|radeon|mali-g[7-9]|xclipse/.test(n)) p = 2;
+  else if (/intel|uhd|hd graphics|mali|adreno|powervr|videocore|sgx/.test(n)) p = 1;
+  else p = cores >= 8 ? 2 : 1;
+  if (p > 0 && (cores <= 2 || mem <= 2)) p--;
+  if (p === 2 && mem <= 4 && !/geforce|nvidia|radeon ?rx/.test(n)) p = 1;
+  if (p === 1 && /intel|uhd|hd graphics|radeon/.test(n) && (cores <= 4 || mem <= 4)) p = 0; // ordis de lycée / portables d'entrée de gamme
+  if (mobile) p = Math.min(p, 1);
+  return p;
+}
+const GPU = gpuName();
+if (!S.gfx) { const had = store.get('opts', null); const p = had ? [1, 2, 3][S.qual] ?? 2 : guessPreset(GPU); S.gfx = Object.assign({ preset: p, cap: 0, hint: 1, auto: !had }, GFX_PRESETS[p]); if (!had) S.fps = p === 0 ? 1 : S.fps; }
+const GX = S.gfx; for (const k of GFX_KEYS) if (GX[k] == null) GX[k] = GFX_PRESETS[2][k];
+const lobbyQ = () => GX.shadow === 0 || !GX.refl ? 0 : GX.shadow >= 3 ? 2 : 1; // qualité du garage 3D
+S.qual = lobbyQ();
 
 // ---------------- Rendu ----------------
 const canvas = $('c');
-const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: !!GX.aa, powerPreference: 'high-performance' });
 renderer.outputEncoding = THREE.sRGBEncoding;
-renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.shadowMap.type = GX.shadow === 1 ? THREE.PCFShadowMap : THREE.PCFSoftShadowMap;
 renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.05;
 renderer.physicallyCorrectLights = false;
-let pixelRatio = 1;
-function applyQuality() {
+let pixelRatio = 1, basePR = 1;
+function applyQuality() { // résolution de rendu : 100 % = l'écran (plafonné à 1,5 px par pixel CSS)
   const dpr = window.devicePixelRatio || 1;
-  pixelRatio = [Math.min(dpr, 1) * 0.7, Math.min(dpr, 1.25), Math.min(dpr, 1.75)][S.qual];
-  renderer.setPixelRatio(pixelRatio); resize();
+  basePR = pixelRatio = clamp(GX.res * Math.min(dpr, 1.5), 0.25, 2.5);
+  renderer.setPixelRatio(pixelRatio); resize(); applyDist();
 }
+let raceFog = 0;
+function applyDist() { // distance d'affichage : brouillard + plan lointain de la caméra
+  if (!scene || !scene.fog || !raceFog || state === 'menu') return; const f = raceFog * GX.dist;
+  scene.fog.near = f * 0.3; scene.fog.far = f * 1.1; camera.far = f + 300; camera.updateProjectionMatrix(); }
+// matériaux simplifiés : 0 = Lambert (éclairage par sommet, très rapide), 1 = sans vernis, 2 = complets
+const matCache = new Map();
+function simplifyMat(m, lvl) {
+  if (!m || lvl >= 2 || m.isShaderMaterial || m.isMeshBasicMaterial || !m.isMeshStandardMaterial) return m;
+  if (lvl === 1 && !m.isMeshPhysicalMaterial) return m;
+  const key = m.uuid + lvl; let r = matCache.get(key); if (r) return r;
+  if (lvl === 1) r = new THREE.MeshStandardMaterial().copy(m);
+  else { r = new THREE.MeshLambertMaterial({ color: m.color.clone(), map: m.map, vertexColors: m.vertexColors, emissive: m.emissive.clone(), emissiveIntensity: m.emissiveIntensity, emissiveMap: m.emissiveMap,
+      transparent: m.transparent, opacity: m.opacity, side: m.side, depthWrite: m.depthWrite, depthTest: m.depthTest, alphaTest: m.alphaTest, fog: m.fog,
+      polygonOffset: m.polygonOffset, polygonOffsetFactor: m.polygonOffsetFactor, polygonOffsetUnits: m.polygonOffsetUnits });
+    if (m.metalness > 0.5) r.color.multiplyScalar(0.75); }
+  matCache.set(key, r); return r; }
+function simplify(root) { if (GX.mat >= 2 || !root) return root; root.traverse(o => { if (o.material) o.material = Array.isArray(o.material) ? o.material.map(x => simplifyMat(x, GX.mat)) : simplifyMat(o.material, GX.mat); }); return root; }
 const camera = new THREE.PerspectiveCamera(62, 1, 0.3, 1500);
 function resize() { renderer.setSize(innerWidth, innerHeight, false); camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix();
   if (fx.smokeMat) fx.smokeMat.uniforms.scale.value = innerHeight * pixelRatio * 0.5 / Math.tan(camera.fov * Math.PI / 360); }
@@ -276,7 +328,7 @@ function fillet(P, R0) {
 function stdMat(o) { return new THREE.MeshStandardMaterial(Object.assign({ roughness: 0.9, metalness: 0, envMapIntensity: 0.35 }, o)); }
 function buildWorld(map, T) {
   const WD = map.wall === 'none' ? T.edge + 7 : T.wallD; // distance du décor (indépendante du mur physique)
-  const th = THEMES[map.theme], grp = new THREE.Group(), q = S.qual, dens = [0.45, 0.75, 1][q];
+  const th = THEMES[map.theme], grp = new THREE.Group(), q = [0, 1, 1, 2, 2][GX.shadow], dens = GX.dens;
   const n = T.n, closed = T.closed, segs = closed ? n : n - 1;
   // Ruban générique le long de la piste
   function ribbon(l0, l1, y0, y1, mat, uScale, vLen, filter) {
@@ -657,7 +709,7 @@ function makeCarMesh(c) {
   const root = window.CarModels.build(c.spec, c.color, { a: c.a, b: c.b, tw: c.P.tw, R: c.P.R });
   const imp = imported[c.spec.id];
   if (imp && (c.isPlayer || state !== 'race')) { root.userData.body.visible = false; for (const w of root.userData.wheels) w.piv.visible = false; const fi = window.CarModels.fitImported(imp.clone(true), c.P, c.spec); root.add(fi); if (fi.userData.hoodCam) root.userData.hoodCam = fi.userData.hoodCam; }
-  return root;
+  return simplify(root);
 }
 
 // ---------------- Pilote IA ----------------
@@ -723,7 +775,9 @@ addEventListener('keydown', e => {
   if (e.repeat) return; keys[e.code] = true;
   if (state === 'race' || state === 'done') {
     if (e.code === 'Escape' || e.code === 'KeyP') togglePause();
-    if (e.code === 'KeyC') camMode = (camMode + 1) % 3;
+    if (e.code === 'KeyC') nextCam();
+    if (e.code === 'PageUp' || e.code === 'NumpadAdd') { fovStep(2); e.preventDefault(); }
+    if (e.code === 'PageDown' || e.code === 'NumpadSubtract') { fovStep(-2); e.preventDefault(); }
     if (e.code === 'KeyR' && state === 'race' && player) respawn(player);
     if ((e.code === 'ShiftLeft' || e.code === 'ShiftRight') && player && !player.auto && player.gear < player.nG) { player.gear++; player.shiftT = 0.12; }
     if ((e.code === 'ControlLeft' || e.code === 'ControlRight') && player && !player.auto && player.gear > 1) { player.gear--; player.shiftT = 0.1; }
@@ -749,7 +803,7 @@ function readInput(dt) {
     thr = Math.max(thr, bt(7)); brk = Math.max(brk, bt(6)); hb = Math.max(hb, bt(0) > 0.5 ? 1 : 0);
     const up = bt(1) > 0.5, dn = bt(2) > 0.5, pause = bt(9) > 0.5;
     if (player && !player.auto) { if (up && !padPrev.up && player.gear < player.nG) { player.gear++; player.shiftT = 0.12; } if (dn && !padPrev.dn && player.gear > 1) { player.gear--; player.shiftT = 0.1; } }
-    if (bt(3) > 0.5 && !padPrev.cam) camMode = (camMode + 1) % 3;
+    if (bt(3) > 0.5 && !padPrev.cam) nextCam();
     if (pause && !padPrev.pause) togglePause();
     padPrev = { up, dn, cam: bt(3) > 0.5, pause }; break; }
   return { steer, thr, brk, hb };
@@ -791,7 +845,7 @@ function bang(v) { if (!AU.ctx || !S.sound) return; const c = AU.ctx, s = c.crea
 // ---------------- Effets : fumée et traces ----------------
 const fx = {};
 function buildFx(scene, dirt) {
-  const N = 500; fx.N = N; fx.i = 0;
+  const N = [80, 250, 500][GX.fx]; fx.N = N; fx.i = 0; fx.k = [0.25, 0.6, 1][GX.fx];
   const g = new THREE.BufferGeometry(); fx.pos = new Float32Array(N * 3); fx.size = new Float32Array(N); fx.alpha = new Float32Array(N);
   fx.vel = new Float32Array(N * 3); fx.life = new Float32Array(N); fx.max = new Float32Array(N);
   g.setAttribute('position', new THREE.BufferAttribute(fx.pos, 3)); g.setAttribute('size', new THREE.BufferAttribute(fx.size, 1)); g.setAttribute('alpha', new THREE.BufferAttribute(fx.alpha, 1));
@@ -841,7 +895,7 @@ function skyDome(top, bot, fogC) {
 }
 let lobby = null, curView = 'sMain', hoverAccent = null;
 function buildShowroom() {
-  lobby = window.Lobby3D.create(renderer, { qual: () => S.qual, track: m => { try { return new Track(m); } catch (e) { return null; } },
+  lobby = window.Lobby3D.create(renderer, { qual: lobbyQ, track: m => { try { return new Track(m); } catch (e) { return null; } },
     car: (spec, col) => { const c = new Car(spec, col, false); return window.CarModels.build(c.spec, c.color, { a: c.a, b: c.b, tw: c.P.tw, R: c.P.R }); } });
   try { lobby.decorCars([CARS.find(c => c.cat === 'rally') || CARS[1], CARS.find(c => c.cat === 'street') || CARS[2]]); } catch (e) { console.warn(e); }
   return lobby.scene;
@@ -883,16 +937,17 @@ function startRace() {
   disposeScene(scene);
   track = new Track(map);
   const th = THEMES[map.theme];
-  scene = new THREE.Scene(); scene.fog = new THREE.Fog(th.fog, th.fogFar * 0.3, th.fogFar * 1.1); scene.background = new THREE.Color(th.fog);
+  matCache.clear(); raceFog = th.fogFar; const fogF = th.fogFar * GX.dist;
+  scene = new THREE.Scene(); scene.fog = new THREE.Fog(th.fog, fogF * 0.3, fogF * 1.1); scene.background = new THREE.Color(th.fog);
   skyMesh = skyDome(th.sky[0], th.sky[1], th.fog); scene.add(skyMesh);
-  scene.environment = window.CarModels.makeEnv(renderer, th.sky[0], th.sky[1], th.sunColor, false);
+  scene.environment = GX.refl ? window.CarModels.makeEnv(renderer, th.sky[0], th.sky[1], th.sunColor, false) : null;
   scene.add(new THREE.HemisphereLight(th.sky[0], th.ground, th.hemi));
   sun = new THREE.DirectionalLight(th.sunColor, th.sun); sun.position.set(th.lowSun ? 120 : 60, th.lowSun ? 45 : 140, 80);
-  if (S.qual > 0) { sun.castShadow = true; const ms = S.qual > 1 ? 2048 : 1024; sun.shadow.mapSize.set(ms, ms); const sc = sun.shadow.camera; sc.left = -45; sc.right = 45; sc.top = 45; sc.bottom = -45; sc.near = 1; sc.far = 400; sun.shadow.bias = -0.0005; sun.shadow.normalBias = 0.03; }
-  renderer.shadowMap.enabled = S.qual > 0;
+  if (GX.shadow > 0) { sun.castShadow = true; const ms = [0, 1024, 1024, 2048, 4096][GX.shadow], ext = GX.shadow > 3 ? 70 : 45; sun.shadow.mapSize.set(ms, ms); const sc = sun.shadow.camera; sc.left = -ext; sc.right = ext; sc.top = ext; sc.bottom = -ext; sc.near = 1; sc.far = 400; sun.shadow.bias = -0.0005; sun.shadow.normalBias = 0.03; }
+  renderer.shadowMap.enabled = GX.shadow > 0;
   scene.add(sun); scene.add(sun.target);
-  world = buildWorld(map, track); scene.add(world);
-  camera.far = th.fogFar + 300; camera.updateProjectionMatrix();
+  world = simplify(buildWorld(map, track)); scene.add(world);
+  camera.far = fogF + 300; camera.updateProjectionMatrix(); lagS.t = 0; lagS.low = 0;
   buildFx(scene, SURF[map.surface].dirt);
   // voitures
   cars = []; const nAI = NETH.active ? 0 : mode.id === 'course' ? 5 : mode.id === 'touge' ? 1 : 0;
@@ -936,7 +991,8 @@ function respawn(c) {
 }
 
 // ---------------- Boucle de course ----------------
-let padActive = false, acc = 0, lastT = performance.now(), fpsA = 60, fpsT = 0, hudT = 0, lowFpsT = 0;
+let padActive = false, acc = 0, lastT = performance.now(), fpsA = 60, fpsT = 0, hudT = 0, lowFpsT = 0, highFpsT = 0, frameMs = 16;
+const lagS = { t: 0, low: 0, shown: 0, off: 0 };
 const v1 = new THREE.Vector3();
 // Sol vu par la physique : hauteur, normale, surface et distance au mur, pour un point (x, z)
 const AMBIENT = { day: 24, night: 15, overcast: 13, dusk: 18, forest: 16, desert: 34, coast: 26, nordic: 2, alpine: 8 }; // température de l'air (°C) : les pneus chauffent plus ou moins vite
@@ -1031,10 +1087,19 @@ function driftScore(dt) {
 // et des vibrations selon la vitesse et la surface.
 const hoodS = { y: 0, vy: 0, py: 0, vibT: 0, init: false };
 const _hq = new THREE.Quaternion(), _hf = new THREE.Vector3(), _hu = new THREE.Vector3(), _hp = new THREE.Vector3();
-function hoodCamera(p, dt) {
-  const m = p.mesh, hc = m.userData.hoodCam || { y: 1.0, z: 0.9 };
+function hoodCamera(p, dt, eye) {
+  const m = p.mesh, hc = eye || m.userData.hoodCam || { y: 1.0, z: 0.9 };
   m.updateMatrixWorld();
-  _hp.set(0, hc.y, hc.z); m.localToWorld(_hp);
+  _hp.set(hc.x || 0, hc.y, hc.z);
+  if (eye) { // tête du pilote : bouge avec les accélérations (transfert de charge ressenti)
+    const dts0 = Math.max(dt, 1e-3), s0 = Math.sin(p.yaw), c0 = Math.cos(p.yaw);
+    if (hoodS.lvx == null || dt <= 0) { hoodS.lvx = p.vx; hoodS.lvz = p.vz; hoodS.hx = 0; hoodS.hz = 0; }
+    const ax = (p.vx - hoodS.lvx) / dts0, az = (p.vz - hoodS.lvz) / dts0; hoodS.lvx = p.vx; hoodS.lvz = p.vz;
+    const aLon = clamp(ax * s0 + az * c0, -15, 15), aLat = clamp(ax * c0 - az * s0, -15, 15), kf = 1 - Math.exp(-dt * 6);
+    hoodS.hz += (-aLon * 0.0035 - hoodS.hz) * kf; hoodS.hx += (aLat * 0.003 - hoodS.hx) * kf;
+    _hp.x += clamp(hoodS.hx, -0.05, 0.05); _hp.z += clamp(hoodS.hz, -0.045, 0.045);
+  } else hoodS.lvx = null;
+  m.localToWorld(_hp);
   _hq.set(p.q.x, p.q.y, p.q.z, p.q.w);
   _hf.set(0, 0, 1).applyQuaternion(_hq); _hu.set(0, 1, 0).applyQuaternion(_hq);
   // support souple : la caméra « encaisse » les mouvements verticaux brusques de la caisse (bosses, réceptions)
@@ -1056,10 +1121,36 @@ function hoodCamera(p, dt) {
   const rx = _hu.y * _hf.z - _hu.z * _hf.y, rz = _hu.x * _hf.y - _hu.y * _hf.x; // vecteur droit approximatif (x, z)
   camPos.set(_hp.x + rx * vx, _hp.y + hoodS.y + vy, _hp.z + rz * vx);
   // regard légèrement vers le bas pour bien voir le capot et la route
-  const pitchDown = 0.01, fy = lerp(_hf.y, 0, lock * 0.5) - pitchDown;
+  const pitchDown = eye ? 0.04 : 0.01, fy = lerp(_hf.y, 0, lock * 0.5) - pitchDown;
   camLook.set(camPos.x + _hf.x * 30, camPos.y + fy * 30, camPos.z + _hf.z * 30);
-  if (camera.near !== 0.06) { camera.near = 0.06; camera.updateProjectionMatrix(); }
+  const nr = eye ? 0.04 : 0.06; if (camera.near !== nr) { camera.near = nr; camera.updateProjectionMatrix(); }
 }
+// vue cockpit : construit l'habitacle de la voiture du joueur à la demande, fait tourner le volant et vit les compteurs
+let cockMesh = null;
+function cockpitCam(p, dt) {
+  const ud = p.mesh.userData;
+  if (!ud.cockpit && ud.mkCockpit) { ud.cockpit = simplify(ud.mkCockpit()); p.mesh.add(ud.cockpit); }
+  const ck = ud.cockpit; if (!ck) { hoodCamera(p, dt); return; }
+  if (cockMesh !== p.mesh) { cockpitShow(false); cockMesh = p.mesh; }
+  ck.visible = true; for (const o of ud.body.children) if (o.userData.oldWheel) o.visible = false;
+  const st = p.wheels[0].steer + p.wheels[1].steer; ck.userData.wheel.rotation.z = -st * 0.5 * 13;
+  const G = ck.userData.gauge; G.t -= dt;
+  if (G.t <= 0) { G.t = 1 / 15; const x = G.c.getContext('2d'), W = 512, H = 192; x.fillStyle = '#07080a'; x.fillRect(0, 0, W, H);
+    const tach = (cx, cy, r, v, mx, red, lab) => { x.lineWidth = 3; x.strokeStyle = '#3a3d44'; x.beginPath(); x.arc(cx, cy, r, Math.PI * 0.75, Math.PI * 2.25); x.stroke();
+      x.strokeStyle = '#e03a2a'; x.lineWidth = 6; x.beginPath(); x.arc(cx, cy, r - 4, Math.PI * (0.75 + 1.5 * red), Math.PI * 2.25); x.stroke();
+      x.fillStyle = '#cfd3da'; x.font = '600 15px Barlow, sans-serif'; x.textAlign = 'center';
+      for (let i = 0; i <= 8; i++) { const a = Math.PI * (0.75 + 1.5 * i / 8); x.fillRect(cx + Math.cos(a) * (r - 12) - 1.5, cy + Math.sin(a) * (r - 12) - 1.5, 3, 3); }
+      const a = Math.PI * (0.75 + 1.5 * clamp(v / mx, 0, 1.02)); x.strokeStyle = '#ff6a2a'; x.lineWidth = 4; x.beginPath(); x.moveTo(cx, cy); x.lineTo(cx + Math.cos(a) * (r - 10), cy + Math.sin(a) * (r - 10)); x.stroke();
+      x.fillStyle = '#888c94'; x.fillText(lab, cx, cy + r * 0.62); };
+    const red = p.red || 7000; tach(110, 100, 82, p.rpm, red * 1.1, 1 / 1.1, 'tr/min ×1000');
+    tach(402, 100, 82, Math.abs(p.lon) * 3.6, 320, 1.1, 'km/h');
+    x.fillStyle = p.rpm > red * 0.96 ? '#ff3b2a' : '#f2f4f7'; x.font = '700 64px Barlow, sans-serif'; x.textAlign = 'center';
+    x.fillText(p.gear === -1 ? 'R' : p.shiftT > 0 ? 'N' : String(p.gear), 256, 92);
+    x.font = '600 30px Barlow, sans-serif'; x.fillStyle = '#9fe0ff'; x.fillText(Math.round(Math.abs(p.lon) * 3.6), 256, 140);
+    G.tex.needsUpdate = true; }
+  const e = ck.userData.eye; hoodCamera(p, dt, e);
+}
+function cockpitShow(on) { if (!cockMesh) return; const ud = cockMesh.userData; if (ud.cockpit) ud.cockpit.visible = on; for (const o of ud.body.children) if (o.userData.oldWheel) o.visible = !on; }
 function updateVisuals(dt) {
   const T = track;
   for (const c of cars) {
@@ -1077,9 +1168,9 @@ function updateVisuals(dt) {
         const wx = wh.pc.x, wz = wh.pc.z, gy = wh.pc.y, sl = wh.s, dirt = wh.dirt;
         const s = Math.sin(c.yaw), co = Math.cos(c.yaw);
         if (sl > 1.05 && c.speed > 2) { addSkid(c.wheelsFx[k], wx, gy + 0.03, wz, -co, s);
-          if (c.speed > 5 && Math.random() < (dirt ? 0.35 : 0.5) * Math.min(1, (sl - 1.1) * 1.2) * (wh.front ? 0.4 : 1)) emitSmoke(wx, gy + 0.3, wz, c.vx * 0.3, c.vz * 0.3, dirt ? 1.3 : 1.0, dirt ? 1.5 : 1.9, dirt ? 0.42 : 0.4); }
+          if (c.speed > 5 && Math.random() < fx.k * (dirt ? 0.35 : 0.5) * Math.min(1, (sl - 1.1) * 1.2) * (wh.front ? 0.4 : 1)) emitSmoke(wx, gy + 0.3, wz, c.vx * 0.3, c.vz * 0.3, dirt ? 1.3 : 1.0, dirt ? 1.5 : 1.9, dirt ? 0.42 : 0.4); }
         else c.wheelsFx[k].lx = undefined;
-        if (dirt && !wh.front && c.speed > 6 && Math.random() < 0.3 * Math.min(1, c.speed / 25)) emitSmoke(wx, gy + 0.25, wz, c.vx * 0.15, c.vz * 0.15, 1.2, 1.6, 0.32);
+        if (dirt && !wh.front && c.speed > 6 && Math.random() < fx.k * 0.3 * Math.min(1, c.speed / 25)) emitSmoke(wx, gy + 0.25, wz, c.vx * 0.15, c.vz * 0.15, 1.2, 1.6, 0.32);
       }
     }
   }
@@ -1090,16 +1181,17 @@ function updateVisuals(dt) {
   let dx = s, dz = co; if (vel > 3) { const k = 0.35; dx = lerp(s, p.vx / vel, k); dz = lerp(co, p.vz / vel, k); const l = Math.hypot(dx, dz); dx /= l; dz /= l; }
   const dist = camMode === 1 ? 10.5 : 6.3, hgt = camMode === 1 ? 3.6 : 2.2;
   let tp, tl;
-  const hood = camMode === 2;
-  if (hood) hoodCamera(p, dt);
+  const hood = camMode >= 2;
+  if (camMode !== 3 && cockMesh) { cockpitShow(false); cockMesh = null; }
+  if (camMode === 3) cockpitCam(p, dt); else if (hood) hoodCamera(p, dt);
   else { tp = v1.set(p.x - dx * dist, p.y + hgt, p.z - dz * dist); camPos.lerp(tp, 1 - Math.exp(-dt * 9)); tl = new THREE.Vector3(p.x + s * 2.5, p.y + 1.0, p.z + co * 2.5); camLook.lerp(tl, 1 - Math.exp(-dt * 14)); }
-  if (!hood) { hoodS.init = false; if (camPos.y < p.gy + 0.8) camPos.y = p.gy + 0.8; camera.up.set(0, 1, 0); if (camera.near !== 0.3) { camera.near = 0.3; camera.updateProjectionMatrix(); } }
+  if (!hood) { hoodS.init = false; hoodS.lvx = null; if (camPos.y < p.gy + 0.8) camPos.y = p.gy + 0.8; camera.up.set(0, 1, 0); if (camera.near !== 0.3) { camera.near = 0.3; camera.updateProjectionMatrix(); } }
   camera.position.copy(camPos);
   if (camShake > 0) { const k = hood ? 0.35 : 1; camera.position.x += (Math.random() - 0.5) * camShake * k; camera.position.y += (Math.random() - 0.5) * camShake * k; camShake = Math.max(0, camShake - dt * 0.6); }
   camera.lookAt(camLook);
   if (skyMesh) { skyMesh.position.copy(camera.position); skyMesh.scale.setScalar(camera.far * 0.9 / 1200); } // le ciel suit la caméra et reste dans le champ de vue
   if (window.__camFix) { const f = window.__camFix; camera.position.set(f.x, f.y, f.z); camera.lookAt(f.tx, f.ty, f.tz); }
-  const fov = hood ? 56 + clamp(p.speed / 80, 0, 1) * 5 : 60 + clamp(p.speed / 80, 0, 1) * 16; if (Math.abs(camera.fov - fov) > 0.1) { camera.fov = lerp(camera.fov, fov, dt * 3); camera.updateProjectionMatrix(); if (fx.smokeMat) fx.smokeMat.uniforms.scale.value = innerHeight * pixelRatio * 0.5 / Math.tan(camera.fov * Math.PI / 360); }
+  const fov = S.fov[camMode] + clamp(p.speed / 80, 0, 1) * (camMode === 3 ? 3 : hood ? 5 : 16); if (Math.abs(camera.fov - fov) > 0.1) { camera.fov = lerp(camera.fov, fov, dt * 3); camera.updateProjectionMatrix(); if (fx.smokeMat) fx.smokeMat.uniforms.scale.value = innerHeight * pixelRatio * 0.5 / Math.tan(camera.fov * Math.PI / 360); }
   // soleil qui suit le joueur
   if (sun) { const th = THEMES[map.theme]; sun.target.position.set(p.x, p.y, p.z); sun.position.set(p.x + (th.lowSun ? 120 : 60), p.y + (th.lowSun ? 45 : 140), p.z + 80); }
   if (headL) { headL.position.set(p.x + s * 1.5, p.y + 1.0, p.z + co * 1.5); headL.target.position.set(p.x + s * 25, p.y, p.z + co * 25); }
@@ -1134,7 +1226,7 @@ function updateHud(dt) {
   $('rpm').firstChild.style.width = clamp(p.rpm / p.red * 100, 0, 100) + '%';
   hudT -= dt; if (hudT > 0) return; hudT = 0.1;
   { const sp = $('tyres').children; for (let k = 0; k < 4; k++) { const t = p.wheels[k].T, u = clamp((t - 40) / 45, 0, 1), o = clamp((t - 95) / 35, 0, 1); // froid → idéal → chaud
-      sp[k].style.background = `rgb(${Math.round(60 + 195 * o)},${Math.round(120 + 90 * u - 150 * o)},${Math.round(230 - 170 * u)})`; }
+      sp[k].style.transform = 'scaleY(' + clamp(p.wheels[k].Fz / (p.wheels[k].Fzs || 1), 0.15, 2).toFixed(2) + ')'; sp[k].style.background = `rgb(${Math.round(60 + 195 * o)},${Math.round(120 + 90 * u - 150 * o)},${Math.round(230 - 170 * u)})`; }
     $('boost').textContent = p.spec.turbo ? 'turbo ' + Math.round((p.boost || 0) * 100) + '%' : ''; }
   const T = track, mid = mode.id;
   const time = cdT > 0 ? 0 : (p.done ? p.finishT : raceT);
@@ -1184,8 +1276,11 @@ function showResults() {
 let spin = 0;
 function frame(now) {
   requestAnimationFrame(frame);
-  let dt = Math.min(0.1, (now - lastT) / 1000); lastT = now;
-  fpsA = lerp(fpsA, 1 / Math.max(dt, 1e-3), 0.05); fpsT -= dt; if (fpsT < 0) { fpsT = 0.5; $('fps').textContent = S.fps ? Math.round(fpsA) + ' FPS' : ''; }
+  if (GX.cap && now - lastT < 1000 / GX.cap - 2) return; // limite d'images par seconde
+  let dt = Math.min(0.1, (now - lastT) / 1000); lastT = now; const t0 = performance.now();
+  fpsA = lerp(fpsA, 1 / Math.max(dt, 1e-3), 0.05); fpsT -= dt;
+  if (fpsT < 0) { fpsT = 0.5; const ri = renderer.info.render;
+    $('fps').textContent = !S.fps ? '' : S.fps === 1 ? Math.round(fpsA) + ' FPS' : Math.round(fpsA) + ' FPS · ' + frameMs.toFixed(1) + ' ms calcul\n' + PRESET_FR.concat('Perso')[GX.preset < 0 ? 5 : GX.preset] + ' · rendu ' + Math.round(pixelRatio / Math.min(window.devicePixelRatio || 1, 1.5) * 100) + ' % (' + Math.round(innerWidth * pixelRatio) + '×' + Math.round(innerHeight * pixelRatio) + ')\n' + ri.calls + ' appels · ' + Math.round(ri.triangles / 1000) + 'k triangles'; }
   if (state === 'race' || state === 'done') {
     if (!paused) {
       if (cdT > 0) { const prev = Math.ceil(cdT - 0.5); cdT -= dt; const cur = Math.ceil(cdT - 0.5); if (cur !== prev) { if (cur > 0) msg(String(cur), 900); else { msg('GO !', 900); } } }
@@ -1199,16 +1294,20 @@ function frame(now) {
       updateHud(dt); drawMini();
       if (msgTimer > 0) { msgTimer -= dt; if (msgTimer <= 0) $('msg').style.opacity = 0; }
       if (flashTimer > 0) { flashTimer -= dt; if (flashTimer <= 0) $('sub').textContent = ''; }
-      // résolution adaptative
-      if (fpsA < 38 && pixelRatio > 0.55) { lowFpsT += dt; if (lowFpsT > 2.5) { pixelRatio *= 0.85; renderer.setPixelRatio(pixelRatio); resize(); lowFpsT = 0; } } else lowFpsT = 0;
+      // résolution dynamique : baisse si ça rame, remonte quand il y a de la marge
+      const tgt = GX.cap && GX.cap < 40 ? GX.cap * 0.88 : 38;
+      if (GX.dyn && fpsA < tgt && pixelRatio > Math.max(0.35, basePR * 0.6)) { lowFpsT += dt; if (lowFpsT > 2.5) { pixelRatio = Math.max(0.35, basePR * 0.6, pixelRatio * 0.85); renderer.setPixelRatio(pixelRatio); resize(); lowFpsT = 0; } } else lowFpsT = 0;
+      if (GX.dyn && fpsA > tgt + 16 && pixelRatio < basePR) { highFpsT += dt; if (highFpsT > 4) { pixelRatio = Math.min(basePR, pixelRatio / 0.85); renderer.setPixelRatio(pixelRatio); resize(); highFpsT = 0; } } else highFpsT = 0;
+      lagCheck(dt);
     } else { audioUpdate(player, 0, false); if (NETH.active && NETH.tick) NETH.tick(0); }
     renderer.render(scene, camera);
   } else {
     audioUpdate(null, 0, false);
     lobby.update(dt, camera, curView, { accent: viewAccent() });
-    renderer.shadowMap.enabled = S.qual > 0;
+    renderer.shadowMap.enabled = lobbyQ() > 0;
     renderer.render(showroom, camera); camera.near = 0.3; camera.far = 1500;
   }
+  frameMs = lerp(frameMs, performance.now() - t0, 0.1);
 }
 
 // ---------------- Menus ----------------
@@ -1294,9 +1393,40 @@ $('pResume').onclick = togglePause;
 $('pRestart').onclick = () => { paused = false; $('oPause').classList.remove('on'); if (AU.ctx) AU.ctx.resume(); startRace(); };
 $('pQuit').onclick = quitToMenu; $('eMenu').onclick = quitToMenu;
 $('eRestart').onclick = () => { $('oEnd').classList.remove('on'); startRace(); };
-function openOpts() { $('oQual').value = S.qual; $('oGear').value = S.gear; $('oAssist').value = S.assist; $('oDiff').value = S.diff; $('oSound').value = S.sound; $('oAbs').value = S.abs; $('oTc').value = S.tc; $('oFps').value = S.fps; $('oOpts').classList.add('on'); }
+// conseil « ça rame » : après quelques secondes sous 28 FPS, on propose de baisser d'un cran
+function lagCheck(dt) {
+  if (!GX.hint || lagS.off || lagS.shown >= 2 || raceT < 4 || paused) return; lagS.t += dt;
+  if (fpsA < 28) lagS.low += dt; else lagS.low = Math.max(0, lagS.low - dt * 0.5);
+  const lowest = GX.preset === 0 || (GX.res <= 0.5 && GX.shadow === 0 && GX.dens <= 0.15);
+  if (lagS.low > 5 && !lowest && !$('lagHint').classList.contains('on')) { lagS.shown++; lagS.low = 0;
+    const p = GX.preset > 0 ? GX.preset - 1 : GX.preset < 0 ? Math.max(0, guessPreset(GPU) - 1) : 0;
+    $('lagTxt').textContent = 'Ça rame (' + Math.round(fpsA) + ' FPS). Passer en « ' + PRESET_FR[p] + ' » ?'; $('lagYes').dataset.p = p; $('lagHint').classList.add('on');
+    clearTimeout(lagS.to); lagS.to = setTimeout(() => $('lagHint').classList.remove('on'), 12000); }
+}
+function setPreset(p) { Object.assign(GX, GFX_PRESETS[p], { preset: p }); }
+$('lagYes').onclick = e => { const aa = GX.aa; setPreset(+e.currentTarget.dataset.p); GX.aa = aa; store.set('opts', S); applyQuality(); $('lagHint').classList.remove('on'); e.currentTarget.blur();
+  flash('Graphismes : ' + PRESET_FR[GX.preset] + ' (complet au prochain départ)', 3500); };
+$('lagNo').onclick = e => { lagS.off = 1; $('lagHint').classList.remove('on'); e.currentTarget.blur(); };
+const GFX_IDS = { res: 'gRes', dyn: 'gDyn', shadow: 'gShadow', dist: 'gDist', dens: 'gDens', mat: 'gMat', refl: 'gRefl', fx: 'gFx', aa: 'gAa' };
+function selVal(id, v) { const el = $(id); el.value = String(v); if (el.value !== String(v)) { let best = null, bd = 1e9; for (const o of el.options) { const d = Math.abs(+o.value - v); if (d < bd) { bd = d; best = o.value; } } el.value = best; } }
+function formPreset() { for (let p = 0; p < GFX_PRESETS.length; p++) if (GFX_KEYS.every(k => +$(GFX_IDS[k]).value === GFX_PRESETS[p][k])) return p; return -1; }
+function markPreset() { const p = formPreset(); for (const b of $('gPresets').children) b.classList.toggle('sel', +b.dataset.p === p); }
+function fillPreset(p) { for (const k of GFX_KEYS) selVal(GFX_IDS[k], GFX_PRESETS[p][k]); markPreset(); }
+for (const b of $('gPresets').children) if (+b.dataset.p >= 0) b.onclick = () => fillPreset(+b.dataset.p);
+for (const k of GFX_KEYS) $(GFX_IDS[k]).onchange = markPreset;
+$('gAuto').onclick = () => { const p = guessPreset(GPU); fillPreset(p); $('gGpu').textContent = 'Carte graphique : ' + gpuShort(GPU) + ' → conseillé : ' + PRESET_FR[p]; };
+for (const b of $('oTabs').children) b.onclick = () => { for (const x of $('oTabs').children) x.classList.toggle('sel', x === b); $('tabG').hidden = b.dataset.t !== 'g'; $('tabC').hidden = b.dataset.t !== 'c'; $('tabV').hidden = b.dataset.t !== 'v'; };
+for (let i = 0; i < 4; i++) $('fov' + i).oninput = () => { $('fovV' + i).textContent = $('fov' + i).value + '°'; };
+function openOpts() { $('gGpu').textContent = 'Carte graphique : ' + gpuShort(GPU) + ' · ' + (navigator.hardwareConcurrency || '?') + ' cœurs';
+  for (const k of GFX_KEYS) selVal(GFX_IDS[k], GX[k]); $('gCap').value = GX.cap; $('gHint').value = GX.hint; markPreset();
+  $('gNote').textContent = (state === 'menu' ? 'Les ombres, le décor et les matériaux changent au prochain départ.' : 'Résolution, distance et limite FPS changent tout de suite ; ombres, décor et matériaux au prochain départ.') + ' L\'anticrénelage change au prochain chargement de la page.';
+  $('oGear').value = S.gear; $('oAssist').value = S.assist; $('oDiff').value = S.diff; $('oSound').value = S.sound; $('oAbs').value = S.abs; $('oTc').value = S.tc; $('oFps').value = S.fps; for (let i = 0; i < 4; i++) { $('fov' + i).value = S.fov[i]; $('fovV' + i).textContent = S.fov[i] + '°'; } $('oOpts').classList.add('on'); }
 $('bOpts').onclick = openOpts; $('pOpts').onclick = openOpts;
-$('oClose').onclick = () => { S.qual = +$('oQual').value; S.gear = $('oGear').value; S.assist = +$('oAssist').value; S.diff = +$('oDiff').value; S.sound = +$('oSound').value; S.abs = +$('oAbs').value; S.tc = +$('oTc').value; S.fps = +$('oFps').value;
+$('oClose').onclick = () => { const oldLQ = lobbyQ(), oldMat = GX.mat, oldSh = GX.shadow;
+  for (const k of GFX_KEYS) GX[k] = +$(GFX_IDS[k]).value; GX.preset = formPreset(); GX.cap = +$('gCap').value; GX.hint = +$('gHint').value; GX.auto = false; S.qual = lobbyQ();
+  if ((oldSh === 1) !== (GX.shadow === 1)) renderer.shadowMap.type = GX.shadow === 1 ? THREE.PCFShadowMap : THREE.PCFSoftShadowMap;
+  if (state === 'menu' && (oldLQ !== lobbyQ() || oldMat !== GX.mat || (oldSh === 1) !== (GX.shadow === 1))) { try { const old = showroom; matCache.clear(); showroom = buildShowroom(); showroomCar(); disposeScene(old); show(curView); } catch (e) { console.warn(e); } }
+  S.gear = $('oGear').value; S.assist = +$('oAssist').value; S.diff = +$('oDiff').value; S.sound = +$('oSound').value; S.abs = +$('oAbs').value; S.tc = +$('oTc').value; S.fps = +$('oFps').value; for (let i = 0; i < 4; i++) S.fov[i] = +$('fov' + i).value;
   store.set('opts', S); applyQuality(); if (player) { player.auto = S.gear === 'auto'; player.abs = !!S.abs; player.tc = !!S.tc; } if (!S.sound && AU.ctx) audioUpdate(null, 0, false); $('oOpts').classList.remove('on'); };
 $('bKeys').onclick = () => $('oKeys').classList.add('on'); $('kClose').onclick = () => $('oKeys').classList.remove('on');
 function alertBox(t) { $('eTitle').textContent = 'Oups'; $('eBody').textContent = t; $('oEnd').classList.add('on'); }
@@ -1312,7 +1442,7 @@ makeTextures(); applyQuality(); showroom = buildShowroom(); renderModes(); showr
 $('boot').remove();
 requestAnimationFrame(frame);
 window.__game = { camera, get cars() { return cars; }, get track() { return track; }, get player() { return player; }, startRace, setSel(m, mp, c) { selMode = MODES.find(x => x.id === m); selMap = MAPS.find(x => x.id === mp); selCar = CARS.find(x => x.id === c); selColor = selCar.color; }, carPerf, keys, Track, MAPS, scene: () => scene,
-  get state() { return state; }, get raceT() { return raceT; }, get cdT() { return cdT; }, get sess() { return sess; }, get mode() { return mode; },
+  lagS, GX, get state() { return state; }, get raceT() { return raceT; }, get cdT() { return cdT; }, get sess() { return sess; }, get mode() { return mode; },
   sel: () => ({ mode: selMode, map: selMap, car: selCar, color: selColor }), setMode(m, mp) { selMode = MODES.find(x => x.id === m) || selMode; selMap = MAPS.find(x => x.id === mp) || selMap; },
   setCar(c, col) { const s = CARS.find(x => x.id === c); if (s) { selCar = s; curCat = s.cat; selColor = col || s.color; } }, openGarage, show, showResults, quitToMenu, CARS, MODES, Car, allowedCats,
   sim(sec) { cdT = 0; let t = 0; while (t < sec) { physicsStep(DT); raceT += DT; raceLogic(DT); driftScore(DT); t += DT; } return raceT; } };

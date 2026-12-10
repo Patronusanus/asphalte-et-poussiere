@@ -178,7 +178,7 @@ function build(spec, color, P) {
     // intérieur sombre visible à travers les vitres
     add(new THREE.BoxGeometry(W * 0.8, 0.25, (st.ws0 - st.rb) * 0.85), black, 0, belt - 0.05, zc((st.ws0 + st.rb) / 2), false);
     for (const sd of [1, -1]) { const seat = add(new THREE.BoxGeometry(0.5, 0.55, 0.12), satin, sd * 0.4, belt + 0.12, zc((st.ws1 + st.r1) / 2 - 0.35), false); seat.rotation.x = -0.25; }
-    const sw = new THREE.Mesh(new THREE.TorusGeometry(0.17, 0.025, 6, 20), satin); sw.position.set(0.4, belt + 0.12, zc(st.ws1 - 0.05)); sw.rotation.x = -0.4; body.add(sw);
+    const sw = new THREE.Mesh(new THREE.TorusGeometry(0.17, 0.025, 6, 20), satin); sw.userData.oldWheel = 1; sw.position.set(0.4, belt + 0.12, zc(st.ws1 - 0.05)); sw.rotation.x = -0.4; body.add(sw);
     // rétroviseurs
     for (const sd of [1, -1]) { const zm = zc(st.ws0 - 0.15); add(new THREE.BoxGeometry(0.2, 0.12, 0.1), paint, sd * (halfW(st.ws0) + 0.1), belt + 0.08, zm); add(new THREE.BoxGeometry(0.16, 0.09, 0.012), chrome, sd * (halfW(st.ws0) + 0.1), belt + 0.08, zm - 0.052, false); }
   } else {
@@ -283,8 +283,75 @@ function build(spec, color, P) {
   // ombre de contact
   const blob = new THREE.Mesh(new THREE.PlaneGeometry(W * 1.45, L * 1.15).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ map: blobTex(), transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 }));
   blob.position.set(0, 0.03, off * 0); root.add(blob);
+
+  // ---- cockpit (vue intérieure), construit seulement à la demande pour la voiture du joueur ----
+  const mkCockpit = () => {
+    const g = new THREE.Group();
+    const dashM = new THREE.MeshStandardMaterial({ color: '#17181c', roughness: 0.85, metalness: 0.05 });
+    const trimM = new THREE.MeshStandardMaterial({ color: '#2b2d33', roughness: 0.6, metalness: 0.2 });
+    const lineM = new THREE.MeshStandardMaterial({ color: '#46474d', roughness: 0.95 });
+    const leath = new THREE.MeshStandardMaterial({ color: '#141416', roughness: 0.55 });
+    const alu = new THREE.MeshStandardMaterial({ color: '#8a8d93', roughness: 0.3, metalness: 0.9 });
+    const cageM = new THREE.MeshStandardMaterial({ color: spec.cat === 'rally' ? '#d6d8dc' : '#202226', roughness: 0.35, metalness: 0.6 });
+    const ad = (geo, mat, x, y, z) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); m.receiveShadow = true; g.add(m); return m; };
+    const beam = (x1, y1, z1, x2, y2, z2, t, mat, round) => { const len = Math.hypot(x2 - x1, y2 - y1, z2 - z1);
+      const m = ad(round ? new THREE.CylinderGeometry(t, t, len, 8).rotateX(Math.PI / 2) : new THREE.BoxGeometry(t, t * 1.3, len), mat, (x1 + x2) / 2, (y1 + y2) / 2, (z1 + z2) / 2);
+      m.lookAt(x2, y2, z2); return m; };
+    const open = !!st.open, roofT = open ? belt + 0.42 : st.roof;
+    const ez = Math.max(st.ws1 - 0.68, st.r1 + 0.1), ex = clamp(0.36 * W / 1.8, 0.32, 0.42);
+    const ey = belt + (open ? 0.25 : Math.min((roofT - belt) * 0.62, roofT - belt - 0.11));
+    const zD = ez + 0.6, zW = st.ws0 - 0.02, dw = halfW(zD) * 1.72;
+    // planche de bord : dessus légèrement incliné vers le pare-brise + face verticale
+    const dd = zW - zD, top = ad(new THREE.BoxGeometry(dw, 0.05, dd), dashM, 0, belt - 0.015, zc(zD + dd / 2)); top.rotation.x = Math.atan2(0.05, dd);
+    ad(new THREE.BoxGeometry(dw, 0.32, 0.06), dashM, 0, belt - 0.12, zc(zD + 0.03));
+    ad(new THREE.BoxGeometry(dw * 0.98, 0.02, 0.02), alu, 0, belt - 0.06, zc(zD - 0.005)); // jonc décoratif
+    // bloc compteurs devant le pilote
+    const bin = ad(new THREE.CylinderGeometry(0.2, 0.2, 0.22, 20, 1, true, -Math.PI / 2, Math.PI).rotateX(Math.PI / 2).rotateZ(0), dashM, ex, belt + 0.025, zc(zD + 0.1)); bin.scale.set(1.05, 0.62, 1);
+    bin.material = dashM.clone(); bin.material.side = THREE.DoubleSide;
+    const gc = document.createElement('canvas'); gc.width = 512; gc.height = 192; const gtex = new THREE.CanvasTexture(gc);
+    const gm = new THREE.MeshBasicMaterial({ map: gtex, toneMapped: false });
+    const gp = ad(new THREE.PlaneGeometry(0.36, 0.135).rotateY(Math.PI), gm, ex, belt + 0.085, zc(zD + 0.04)); gp.rotation.x = 0.18;
+    // console centrale
+    ad(new THREE.BoxGeometry(0.24, 0.3, 0.55), dashM, 0, belt - 0.22, zc(zD - 0.2));
+    const lever = ad(new THREE.CylinderGeometry(0.012, 0.012, 0.16, 6), alu, 0, belt - 0.02, zc(zD - 0.36)); lever.rotation.x = -0.25;
+    ad(new THREE.SphereGeometry(0.03, 10, 8), leath, 0, belt + 0.06, zc(zD - 0.38));
+    // volant
+    const col = new THREE.Group(); col.position.set(ex, belt + 0.03, zc(ez + 0.5)); col.rotation.x = 0.42; g.add(col);
+    const spin = new THREE.Group(); col.add(spin);
+    const rim = new THREE.Mesh(new THREE.TorusGeometry(0.18, 0.019, 8, 36), leath); spin.add(rim);
+    const mark = new THREE.Mesh(new THREE.BoxGeometry(0.02, 0.03, 0.045), new THREE.MeshStandardMaterial({ color: spec.cat === 'rally' || spec.cat === 'drift' ? '#e8c21a' : '#c9ccd2', roughness: 0.5 })); mark.position.y = 0.18; spin.add(mark);
+    for (const a of [0, Math.PI, -Math.PI / 2]) { const sp = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.035, 0.014), alu); sp.position.set(Math.cos(a) * 0.09, Math.sin(a) * 0.09, 0.005); sp.rotation.z = a; spin.add(sp); }
+    const hub = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.06, 0.05, 16).rotateX(Math.PI / 2), leath); hub.position.z = 0.02; spin.add(hub);
+    const colT = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.045, 0.3, 10).rotateX(Math.PI / 2), dashM); colT.position.z = 0.17; col.add(colT);
+    // panneaux de portes et rebords de vitres
+    for (const sd of [1, -1]) { const zm = (st.ws0 + st.r1) / 2, len = st.ws0 - st.r1 + 0.2, x = sd * halfW(zm) * 0.9;
+      ad(new THREE.BoxGeometry(0.06, 0.42, len), dashM, x, belt - 0.21, zc(zm));
+      ad(new THREE.BoxGeometry(0.09, 0.025, len), trimM, x - sd * 0.015, belt + 0.005, zc(zm)); }
+    if (!open) {
+      const hA = halfW(st.ws0) * 0.9, hB = halfW(st.ws1) * 0.74, hC = halfW(st.r1) * 0.88, yR = roofT - 0.035;
+      for (const sd of [1, -1]) { beam(sd * hA, belt, zc(st.ws0 - 0.02), sd * hB, yR, zc(st.ws1), 0.075, trimM); // montants A
+        beam(sd * hC, belt, zc(st.r1), sd * hB, yR, zc(st.r1 + 0.02), 0.09, trimM); } // montants B
+      ad(new THREE.BoxGeometry(hB * 2 + 0.06, 0.06, 0.14), trimM, 0, yR - 0.01, zc(st.ws1 - 0.04)); // traverse haute du pare-brise
+      ad(new THREE.BoxGeometry(hB * 2.05, 0.02, st.ws1 - st.r1 + 0.1), lineM, 0, yR, zc((st.ws1 + st.r1) / 2)); // ciel de toit
+      const mir = ad(new THREE.BoxGeometry(0.22, 0.06, 0.025), trimM, 0, yR - 0.06, zc(st.ws1 - 0.09)); mir.rotation.y = -0.12;
+      ad(new THREE.BoxGeometry(0.205, 0.048, 0.004), new THREE.MeshStandardMaterial({ color: '#9fb4c8', roughness: 0.05, metalness: 1 }), 0.002, yR - 0.06, zc(st.ws1 - 0.103)).rotation.y = -0.12;
+      ad(new THREE.BoxGeometry(0.02, 0.08, 0.02), trimM, 0, yR - 0.02, zc(st.ws1 - 0.08));
+      if (spec.cat === 'rally' || spec.cat === 'drift') { // arceau
+        const i = 0.08;
+        for (const sd of [1, -1]) { beam(sd * (hA - i), belt - 0.1, zc(st.ws0 - 0.1), sd * (hB - i * 0.6), yR - 0.05, zc(st.ws1 - 0.05), 0.022, cageM, 1);
+          beam(sd * (hB - i * 0.6), yR - 0.05, zc(st.ws1 - 0.05), sd * (hB - i * 0.6), yR - 0.05, zc(st.r1), 0.022, cageM, 1);
+          beam(sd * (hC - i), belt - 0.3, zc(st.r1), sd * (hB - i * 0.6), yR - 0.05, zc(st.r1), 0.022, cageM, 1); }
+        beam(-(hB - i * 0.6), yR - 0.05, zc(st.ws1 - 0.05), hB - i * 0.6, yR - 0.05, zc(st.ws1 - 0.05), 0.022, cageM, 1);
+        beam(-(hB - i * 0.6), yR - 0.05, zc(st.r1), hB - i * 0.6, yR - 0.05, zc(st.r1), 0.022, cageM, 1); }
+    } else { // cabriolet : cadre de pare-brise
+      const zt = st.ws0 - 0.15; for (const sd of [1, -1]) beam(sd * halfW(st.ws0) * 0.86, belt, zc(st.ws0 - 0.02), sd * halfW(zt) * 0.8, belt + 0.29, zc(zt), 0.045, trimM);
+      ad(new THREE.BoxGeometry(halfW(zt) * 1.6, 0.03, 0.04), trimM, 0, belt + 0.29, zc(zt)); }
+    for (const o of g.children) o.castShadow = false;
+    g.userData = { wheel: spin, eye: { x: ex, y: ey, z: zc(ez) }, gauge: { c: gc, tex: gtex, t: 0 } };
+    return g;
+  };
   const hcZ = st.ws0 + (hL - st.ws0) * 0.38, hcN = topY(hL - 0.05); // vue capot : posée sur le capot, hauteur réglée pour que le bord avant reste ~16° sous l'horizon (capot dans le bas de l'écran)
-  root.userData = { body, wheels, paint, blob, R, hoodCam: { y: Math.max(topY(hcZ) + 0.13, hcN + Math.tan(0.28) * (hL - hcZ)), z: zc(hcZ), nose: zc(hL) } };
+  root.userData = { body, wheels, paint, blob, R, hoodCam: { y: Math.max(topY(hcZ) + 0.13, hcN + Math.tan(0.28) * (hL - hcZ)), z: zc(hcZ), nose: zc(hL) }, mkCockpit };
   return root;
 }
 let _blob = null;

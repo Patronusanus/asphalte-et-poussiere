@@ -57,7 +57,7 @@ function carParams(spec) {
     h: spec.cgH ? spec.cgH : rally ? 0.52 : st === 'super' ? 0.42 : st === 'sedan' || st === 'muscle' ? 0.5 : 0.46,
     tw: spec.track || d[1] - 0.24, R: tireRadius(spec.tire) || spec.tireR || 0.33, travel: rally ? 0.34 : 0.2,
     fHz: rally ? [1.45, 1.5] : st === 'super' ? [2.3, 2.4] : cat === 'drift' ? [2.0, 2.2] : [1.85, 1.95],
-    arb: rally ? [0.35, 0.25] : cat === 'drift' ? [0.5, 0.5] : [0.65, 0.4],
+    arb: rally ? [0.35, 0.25] : cat === 'drift' ? [0.5, 0.5] : spec.drive === 'FWD' ? [0.45, 0.85] : [0.65, 0.4], // traction : barre arrière raide (l'arrière travaille, lift-off possible)
     lsd: spec.drive === 'FWD' ? 0.25 : cat === 'drift' ? 0.75 : rally ? 0.55 : cat === 'touge' ? 0.5 : 0.35,
     split: spec.drive === 'RWD' ? 0 : spec.drive === 'FWD' ? 1 : (spec.split != null ? spec.split : 0.4),
     bias: rally ? 0.6 : 0.65,
@@ -85,7 +85,7 @@ class Car {
     if (this.curve) { this.Tk = Math.max(...this.curve.map(c => c[1])) * this.eta; this.vmax = Math.min(v, this.red * TAU / 60 * P.R / (this.gears[this.nG - 1] * this.final)); }
     else { this.vmax = v; const wr = this.red * TAU / 60; let mp = 0; for (let x = 0.05; x <= 1; x += 0.01) mp = Math.max(mp, this.tshape(x) * x * wr); this.Tk = this.Pw / mp; }
     this.Tbmax = 1.35 * m * G * P.R;
-    this.rearStiff = spec.cat === 'drift' ? 0.74 : 0.72; this.rearGrip = spec.cat === 'drift' ? 1.04 : 1.04; // couple de freinage total
+    this.rearStiff = spec.cat === 'drift' ? 0.74 : spec.drive === 'FWD' ? 0.8 : 0.72; this.rearGrip = spec.cat === 'drift' ? 1.04 : 1.04; // couple de freinage total
     // pneus : largeur et flanc (avant/arrière) → charge de référence et angle de pic
     this.TMU = (typeof window !== 'undefined' && window.GAME_DATA && window.GAME_DATA.TYRE_MU) || 1.22;
     const tyF = tireWidth(spec.tireF || spec.tire), tyR = tireWidth(spec.tire);
@@ -99,7 +99,7 @@ class Car {
         hp: v3((left ? 1 : -1) * P.tw / 2, P.R - P.h + (P.travel - xs), front ? this.a : -this.b),
         x: xs, xPrev: xs, ext: P.travel - xs, contact: true, omega: 0, kappa: 0, ta: 0, mu: 1.2, Fz: mc * G, Fx: 0, Fy: 0, s: 0, steer: 0,
         Iw: front && P.split === 0 ? 1.0 : 1.4, drive: front ? P.split : 1 - P.split, hint: { x: 0, z: 0, ti: 0 }, dirt: 0, absT: 0, pc: v3(), vlong: 0,
-        Fz0: FZ0 * (front ? tyF : tyR)[0] / 225, pa: Math.pow((front ? tyF : tyR)[1] / 45, 0.3), T: T_AMB + 45, tg: 1, slipV: 0 });
+        Fz0: FZ0 * (front ? tyF : tyR)[0] / 225, Fzs: mc * G, pa: Math.pow((front ? tyF : tyR)[1] / 45, 0.3), T: T_AMB + 45, tg: 1, slipV: 0 });
     }
     // points de collision de caisse
     this.corners = [];
@@ -130,7 +130,7 @@ class Car {
   engineTorque(rpm, thr) {
     if (rpm > this.red) return -this.Tk * 0.15;
     const t = this.fullTorque(rpm) * thr * this.boostF;
-    const fric = this.Tk * (0.04 + 0.12 * rpm / this.red) * (1 - thr);
+    const fric = this.Tk * (0.06 + 0.2 * rpm / this.red) * (1 - thr); // frein moteur (pertes de pompage) : c'est lui qui déleste l'arrière au lever de pied
     return t - fric;
   }
   // env.ground(hint, x, z) -> { y, nx, ny, nz, mu, B, dirt, roll, wallD, lat, tx, tz } (objet réutilisé)
@@ -139,6 +139,10 @@ class Car {
     const ex = qrot(q, 1, 0, 0, t.a), ey = qrot(q, 0, 1, 0, t.b), ez = qrot(q, 0, 0, 1, t.c);
     const F = this.F, T = this.T; F.x = 0; F.y = -m * G; F.z = 0; T.x = T.y = T.z = 0;
     const vlon = dot(v, ez), vleft = dot(v, ex), speed = Math.hypot(v.x, v.y, v.z);
+    // ---- transfert de charge : part du poids sur chaque essieu par rapport à l'arrêt (1 = statique) ----
+    { const W = this.wheels, sF = W[0].Fzs + W[1].Fzs, sR = W[2].Fzs + W[3].Fzs, tot = W[0].Fz + W[1].Fz + W[2].Fz + W[3].Fz;
+      if (tot > 1) { const k = Math.min(1, dt * 30); this.loadF = lerp(this.loadF ?? 1, (W[0].Fz + W[1].Fz) / sF, k); this.loadR = lerp(this.loadR ?? 1, (W[2].Fz + W[3].Fz) / sR, k);
+        this.loadFr = (W[0].Fz + W[1].Fz) / tot; this.loadL = (W[0].Fz + W[2].Fz) / tot; } }
     // ---- direction (crémaillère + aides) ----
     const lock = this.spec.lock, beta0 = vlon > 3 ? Math.atan2(vleft, vlon) : 0;
     // dérive « utile » : seulement quand l'arrière sort vers l'extérieur du virage (survirage). En virage serré à basse vitesse,
@@ -148,7 +152,8 @@ class Car {
     // juste l'angle qui exploite le pic d'adhérence des pneus avant, pas plus (évite le sous-virage/la perte d'adhérence)
     const muE = Math.max(0.5, (this.wheels[0].mu + this.wheels[1].mu) * 0.5 * this.spec.grip), vf = Math.max(vlon, 1);
     const apF = ((this.wheels[0].apk || 0.13) + (this.wheels[1].apk || 0.13)) * 0.5; // angle de dérive de pic des pneus avant (selon la surface)
-    const dGrip = P.wb * muE * G / (vf * vf) + apF * 0.65 / (1 + vf / 60);
+    const fLd = Math.pow(clamp(this.loadF ?? 1, 0.5, 1.6), LS_EXP); // plus de charge à l'avant (freinage) = plus de braquage utile, moins à l'accélération
+    const dGrip = P.wb * muE * fLd * G / (vf * vf) + apF * 0.65 / (1 + vf / 60);
     let maxS = opt.analog ? Math.min(lock / (1 + Math.max(0, vlon) / 45), Math.max(dGrip * 1.6, 0.06)) : Math.min(lock, dGrip * 1.12);
     if (inp.hb) maxS = Math.max(maxS, Math.min(lock, lock * 12 / Math.max(12, vf))); // frein à main : on peut braquer franchement pour pivoter
     // contre-braquage : on autorise l'angle de dérive en plus dans le sens de la glisse
@@ -193,6 +198,9 @@ class Car {
     if (Math.abs(sd) > 1e-4) { const Rt = P.wb / Math.tan(Math.abs(sd)); const inner = Math.atan(P.wb / (Rt - tw / 2)), outer = Math.atan(P.wb / (Rt + tw / 2));
       this.wheels[0].steer = Math.sign(sd) * (sd > 0 ? inner : outer); this.wheels[1].steer = Math.sign(sd) * (sd > 0 ? outer : inner); }
     else this.wheels[0].steer = this.wheels[1].steer = 0;
+    // l'arrière délesté (freinage, lever de pied) perd de sa stabilité : c'est ce qui fait pivoter la voiture en trail braking / lift-off ;
+    // chargé (accélération), il devient plus stable — sauf si on dépasse son adhérence avec les gaz (power-over)
+    const rr0 = clamp(this.loadR ?? 1, 0.6, 1.25); this.rLd = Math.pow(rr0, 0.35); this.rearStiffE = Math.min(1, this.rearStiff / Math.pow(rr0, 0.6));
     let slipF = 0, slipR = 0;
     const rr = t.e, fw = t.f, lt = t.g, vc = t.h;
     for (const wh of this.wheels) {
@@ -220,9 +228,9 @@ class Car {
       // ---- pneu : adhérence selon la surface, la charge (donc le poids et les transferts), la largeur et la température ----
       const dirtCar = g.dirt ? this.spec.dirt : 1, Fzr = clamp(Fs / wh.Fz0, 0.15, 3);
       let mu = this.TMU * g.mu * this.spec.grip * dirtCar * Math.pow(Fzr, LS_EXP - 1) * wh.tg;
-      if (!wh.front) mu *= this.rearGrip;
+      if (!wh.front) mu *= this.rearGrip * this.rLd;
       // pic : ~7,5° et ~10 % de glissement sur le dur, bien plus tard sur terre/sable (le pneu laboure) ; un flanc haut est plus progressif
-      const kpk = 0.1 * g.pk, apk = 0.13 * g.pa * wh.pa * (wh.front ? 1 : this.rearStiff) * (0.85 + 0.15 * Math.sqrt(Fzr));
+      const kpk = 0.1 * g.pk, apk = 0.13 * g.pa * wh.pa * (wh.front ? 1 : this.rearStiffE) * (0.85 + 0.15 * Math.sqrt(Fzr));
       wh.apk = apk; const sx = wh.kappa / kpk, sy = wh.ta / apk, s = Math.hypot(sx * 0.85, sy); wh.s = s;
       const vsx = wh.omega * P.R - vl, vsl = Math.hypot(vsx, vy); wh.slipV = vsl;
       const Lf = g.slide * (1 - 0.15 * vsl / (vsl + g.vs)); // frottement de glisse qui baisse avec la vitesse de glissement (Stribeck)
@@ -253,7 +261,7 @@ class Car {
     let Tout = 0, inertiaAdd = 0;
     const neutral = this.shiftT > 0 || ratio === 0 || inp.hb > 0; // frein à main = embrayage débrayé (technique rallye)
     const idleW = this.idle * TAU / 60;
-    if (neutral) { const Te = this.engineTorque(this.we * 60 / TAU, this.shiftT > 0 ? 0 : thr) + (this.we < idleW ? 30 : 0); this.we = Math.max(idleW * 0.9, this.we + Te / this.Ie * dt); this.clutchLocked = false; }
+    if (neutral) { const Te = this.engineTorque(this.we * 60 / TAU, this.shiftT > 0 && this.auto ? 0 : thr) + (this.we < idleW ? 30 : 0); this.we = Math.max(idleW * 0.9, this.we + Te / this.Ie * dt); this.clutchLocked = false; }
     else {
       const lockW = thr > 0.3 ? clamp((this.spec.torqueRpm || this.red * 0.5) * 0.85, this.red * 0.3, this.red * 0.72) * TAU / 60 * 0.9 : idleW * 1.3;
       if (wW >= Math.min(lockW, idleW * 1.3) * (this.clutchLocked ? 1 : 0) + (this.clutchLocked ? 0 : lockW) && (this.clutchLocked || Math.abs(this.we - wW) < 40)) { // embrayage collé
@@ -284,7 +292,7 @@ class Car {
       this.shiftCd = (this.shiftCd || 0) - dt;
       if (this.gear < this.nG && ((wheelRpm > this.red * 0.96 && ((this.drivenSlip || 0) < 0.25 || wheelRpm > this.red * 1.0)) || (this.rpm > this.red * 0.985 && vRpm > this.red * 0.72))) { this.gear++; this.shiftT = this.spec.shiftTime || 0.2; this.shiftCd = 1.2; }
       else if (this.gear > 1 && this.shiftCd <= 0) { const rd = Math.abs(wd) * this.gears[this.gear - 2] * this.final * 60 / TAU;
-        if (rd < this.red * 0.82 && wheelRpm < this.red * (thr > 0.6 ? 0.55 : brk > 0.3 ? 0.6 : 0.42)) { this.gear--; this.shiftT = 0.12; this.shiftCd = 0.4; } }
+        if (rd < this.red * 0.82 && wheelRpm < this.red * (thr > 0.6 ? 0.55 : brk > 0.3 ? 0.6 : 0.42)) { this.gear--; this.shiftT = 0.12; this.shiftCd = 0.4; this.we = Math.max(this.we, Math.min(rd, this.red * 0.97) * TAU / 60); } } // boîte auto : double débrayage automatique (régime calé)
     }
     // différentiels
     const axT = [Tout * P.split, Tout * (1 - P.split)];
