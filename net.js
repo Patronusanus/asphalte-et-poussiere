@@ -5,7 +5,7 @@
 const G = window.__game, NETH = window.NETH, $ = id => document.getElementById(id);
 if (!G || !NETH) return;
 const { CARS, MODES, MAPS } = G;
-const DELAY = 120, SEND_MS = 50, MAX_PLAYERS = 6;
+const DELAY = 120, SEND_MS = 50, MAX_PLAYERS = 8; // MULTI8
 const COLRX = /^#[0-9a-f]{6}$/i;
 const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
 const r = (v, k) => Math.round(v * k) / k;
@@ -29,6 +29,7 @@ css.textContent = `
 #nStatus.err{color:#ffb4a8}
 #nWarn{color:#ffcc33;margin:0;font-size:14px}
 #sNet [hidden]{display:none!important}
+#nPlayers.many{display:grid;grid-template-columns:1fr 1fr;gap:6px}#nPlayers.many .nplayer{padding:6px 10px;gap:0 8px}#nPlayers.many .nt{grid-row:auto;grid-column:2;text-align:left}#nPlayers.many .nc{font-size:13px}
 `;
 document.head.appendChild(css);
 
@@ -56,6 +57,7 @@ sec.innerHTML = `<div class="side">
     <div id="nHostSet" class="list">
       <label class="opt">Mode<select id="nMode"></select></label>
       <label class="opt">Carte<select id="nMap"></select></label>
+      <label class="opt">Contacts<select id="nCt"><option value="1">Chocs entre voitures</option><option value="0">Fantômes (on se traverse)</option></select></label>
     </div>
     <p class="tag" id="nInfo"></p>
     <p id="nWarn"></p>
@@ -66,7 +68,7 @@ sec.innerHTML = `<div class="side">
   <div class="row"><button id="nBack">Retour</button></div>
 </div>`;
 document.body.insertBefore(sec, $('hud'));
-for (const s of ['nMode', 'nMap']) { $(s).className = ''; $(s).style.cssText = 'font:16px Barlow;background:#26282e;color:var(--ink);border:1px solid var(--line);border-radius:6px;min-height:44px;padding:0 10px'; }
+for (const s of ['nMode', 'nMap', 'nCt']) { $(s).className = ''; $(s).style.cssText = 'font:16px Barlow;background:#26282e;color:var(--ink);border:1px solid var(--line);border-radius:6px;min-height:44px;padding:0 10px'; }
 
 // ---------------- État ----------------
 const N = { room: null, nroom: null, code: '', host: false, me: null, nick: '', raceId: null, slots: null, rem: new Map(), lastSend: 0, picking: false, peers: [], doneSeen: 0 };
@@ -93,10 +95,12 @@ function newCode() { let s = ''; for (let i = 0; i < 4; i++) s += ALPHA[Math.flo
 function myInfo() {
   const sl = G.sel();
   const o = { n: N.nick, h: N.host ? 1 : 0, c: sl.car.id, k: sl.color };
-  if (N.host) { o.m = sl.mode ? sl.mode.id : 'course'; o.mp = sl.map ? sl.map.id : ''; }
+  if (N.host) { o.m = sl.mode ? sl.mode.id : 'course'; o.mp = sl.map ? sl.map.id : ''; o.ct = ctOn() ? 1 : 0; }
   if (window.ECOH) Object.assign(o, ECOH.info()); // rang et aura
   return o;
 }
+function ctOn() { return $('nCt').value !== '0'; } // MULTI8 : contacts entre joueurs (choix de l'hôte)
+$('nCt').value = store.get('ct', 1) ? '1' : '0';
 function pushInfo() { if (N.nroom) N.nroom.presence({ p: myInfo() }).catch(() => {}); }
 
 async function enter(code, host) {
@@ -117,7 +121,7 @@ async function enter(code, host) {
     else if (!sl.map || !sl.map.modes.includes(sl.mode.id)) G.setMode(sl.mode.id, (MAPS.find(m => m.modes.includes(sl.mode.id)) || MAPS[0]).id);
     fixCar();
   }
-  N.nroom.onPeers(onPeers, e => { status(e.code === 'upstream_error' && e.message ? e.message : 'Connexion au salon perdue (' + e.code + ').', true); });
+  N.nroom.onPeers(onPeers, e => { if (e && e.full) { leave().then(() => status(e.message, true)); return; } status(e.code === 'upstream_error' && e.message ? e.message : 'Connexion au salon perdue (' + e.code + ').', true); });
   N.nroom.onConnection(c => { if (!c && NETH.active) status('Reconnexion…'); else if (NETH.active) status(N.host ? 'Donne le code à ton pote. Lance quand tout le monde est là.' : 'Connecté. L’hôte lance la course.'); });
   pushInfo();
   $('nJoin').hidden = true; $('nRoom').hidden = false; $('nCodeShow').textContent = code;
@@ -175,7 +179,7 @@ function renderLobby() {
   if (!NETH.active) return;
   const sl = G.sel();
   const list = players().slice().sort((a, b) => (b.presence.p.h | 0) - (a.presence.p.h | 0));
-  const box = $('nPlayers'); box.textContent = '';
+  const box = $('nPlayers'); box.textContent = ''; box.classList.toggle('many', list.length > 4);
   for (const p of list.slice(0, MAX_PLAYERS + 2)) {
     const ip = p.presence.p, spec = safeSpec(ip.c);
     const d = document.createElement('div'); d.className = 'nplayer' + (p.sameTab ? ' me' : '');
@@ -195,10 +199,10 @@ function renderLobby() {
     const want = maps.map(m => m.id).join();
     if (mp.dataset.k !== want) { mp.innerHTML = maps.map(m => `<option value="${m.id}">${m.name}</option>`).join(''); mp.dataset.k = want; }
     mp.value = sl.map && maps.includes(sl.map) ? sl.map.id : maps[0].id;
-    $('nInfo').textContent = n < 2 ? 'En attente de ton pote… (' + n + ' joueur)' : n + ' joueurs dans le salon.';
+    $('nInfo').textContent = (n < 2 ? 'En attente de tes potes… (1/' + MAX_PLAYERS + ')' : n + '/' + MAX_PLAYERS + ' joueurs dans le salon.') + (n > MAX_PLAYERS ? ' Seuls les ' + MAX_PLAYERS + ' premiers arrivés courent.' : '');
   } else {
     const h = hostPeer();
-    $('nInfo').textContent = h ? 'Mode : ' + (sl.mode ? sl.mode.name : '…') + ' · Carte : ' + (sl.map ? sl.map.name : '…') + ' (choisis par l’hôte)' : 'En attente de l’hôte…';
+    $('nInfo').textContent = h ? 'Mode : ' + (sl.mode ? sl.mode.name : '…') + ' · Carte : ' + (sl.map ? sl.map.name : '…') + ' · ' + (h.presence.p.ct === 0 ? 'fantômes' : 'chocs entre voitures') + ' (choisis par l’hôte) · ' + n + '/' + MAX_PLAYERS + ' joueurs' : 'En attente de l’hôte…';
   }
   const al = sl.mode ? G.allowedCats() : null;
   $('nWarn').textContent = al && !al.includes(sl.car.cat) ? 'Ta voiture n’est pas de la catégorie de ce mode : choisis-en une autre.' : '';
@@ -207,10 +211,11 @@ function renderLobby() {
 // ---------------- Course ----------------
 function launch(g) {
   if (typeof g.m !== 'string' || typeof g.mp !== 'string') return;
-  N.raceId = g.id; N.ranked = !!g.rk; N.slots = g.sl.filter(x => typeof x === 'string').slice(0, MAX_PLAYERS);
+  N.raceId = g.id; N.contact = g.ct !== 0; N.ranked = !!g.rk; N.slots = g.sl.filter(x => typeof x === 'string').slice(0, MAX_PLAYERS);
+  N.sendMs = N.slots.length > 4 ? 66 : 50; NETH.lo = N.slots.length > 4; // MULTI8 : 15 envois/s à 5+ (débit de l'hôte), modèles allégés
   G.setMode(g.m, g.mp);
   const sl = G.sel(); if (!sl.mode || sl.mode.id !== g.m || !sl.map || sl.map.id !== g.mp) return;
-  for (const rm of N.rem.values()) { rm.buf.length = 0; rm.lastT = -1; rm.car = null; }
+  for (const rm of N.rem.values()) { rm.buf.length = 0; rm.lastT = -1; rm.car = null; rm.d = null; rm.ghostUntil = 0; }
   N.picking = false; restoreGarage(); N.doneSeen = 0;
   try { G.startRace(); } catch (e) { console.error(e); status('Erreur au lancement : ' + e.message, true); G.show('sNet'); }
 }
@@ -226,42 +231,75 @@ NETH.arrange = (list, player, Car) => {
   if (!out.includes(player)) out.unshift(player);
   return out;
 };
-NETH.started = () => { N.lastSend = 0; };
+NETH.started = () => { N.lastSend = 0; for (const c of G.cars) if (c.remote) { const p = N.peers.find(x => x.peer === c.netPeer); nameTag(c, p && p.presence.p ? safeCol(p.presence.p.k, c.spec) : '#ffcc33'); } };
 
-const _q1 = new THREE.Quaternion(), _q2 = new THREE.Quaternion(), _v = new THREE.Vector3();
-function applyRemote(c, rm, now) {
+// MULTI8 : voitures des autres. On vise leur état présent (dernier état reçu prolongé par sa vitesse et sa rotation),
+// puis on y glisse en douceur. Pas de retard volontaire : les contacts se jouent au même endroit pour tout le monde.
+const _q1 = new THREE.Quaternion(), _q2 = new THREE.Quaternion(), _q3 = new THREE.Quaternion(), _v = new THREE.Vector3();
+const LEAD_MAX = 0.3;
+function applyRemote(c, rm, now, dt) {
   const b = rm.buf; if (!b.length || rm.off === null) return;
-  const rt = now - rm.off - DELAY;
-  while (b.length > 2 && b[1].t <= rt) b.shift();
-  let A = b[0], B = b[1], k = 0, ext = 0;
-  if (!B || rt >= B.t) { A = b[b.length - 1]; B = null; ext = clamp((rt - A.t) / 1000, 0, 0.25); }
-  else if (rt > A.t) k = (rt - A.t) / (B.t - A.t);
-  const L = (i, arr) => B ? A[arr][i] + (B[arr][i] - A[arr][i]) * k : A[arr][i];
-  c.p.x = L(0, 'p') + (B ? 0 : A.v[0] * ext); c.p.y = L(1, 'p') + (B ? 0 : A.v[1] * ext); c.p.z = L(2, 'p') + (B ? 0 : A.v[2] * ext);
-  _q1.set(A.q[0], A.q[1], A.q[2], A.q[3]).normalize(); if (B) { _q2.set(B.q[0], B.q[1], B.q[2], B.q[3]).normalize(); _q1.slerp(_q2, k); }
-  c.q.x = _q1.x; c.q.y = _q1.y; c.q.z = _q1.z; c.q.w = _q1.w;
-  c.v.x = L(0, 'v'); c.v.y = L(1, 'v'); c.v.z = L(2, 'v'); c.w.x = c.w.y = c.w.z = 0;
+  const L = b[b.length - 1], P = b.length > 1 ? b[b.length - 2] : null;
+  const rt = now - rm.off, lag = rt - L.t, age = clamp(lag / 1000, 0, LEAD_MAX);
+  const tx = L.p[0] + L.v[0] * age, ty = L.p[1] + L.v[1] * age, tz = L.p[2] + L.v[2] * age;
+  _q2.set(L.q[0], L.q[1], L.q[2], L.q[3]).normalize();
+  if (P && age > 0 && L.t - P.t > 5 && L.t - P.t < 400) {
+    _q3.set(P.q[0], P.q[1], P.q[2], P.q[3]).normalize().slerp(_q2, 1 + age * 1000 / (L.t - P.t));
+    if (_q3.angleTo(_q2) < 0.6) _q2.copy(_q3);
+  }
+  const d = rm.d || (rm.d = { x: tx, y: ty, z: tz, q: new THREE.Quaternion().copy(_q2), init: false });
+  const err = Math.hypot(tx - d.x, ty - d.y, tz - d.z);
+  if (!d.init || err > 6 || !(dt > 0) || dt > 0.5) { if (d.init && err > 6) rm.ghostUntil = now + 1500; d.x = tx; d.y = ty; d.z = tz; d.q.copy(_q2); d.init = true; }
+  else {
+    d.x += L.v[0] * dt; d.y += L.v[1] * dt; d.z += L.v[2] * dt;
+    const k = 1 - Math.exp(-dt * 9); d.x += (tx - d.x) * k; d.y += (ty - d.y) * k; d.z += (tz - d.z) * k;
+    d.q.slerp(_q2, 1 - Math.exp(-dt * 14));
+  }
+  c.p.x = d.x; c.p.y = d.y; c.p.z = d.z; c.q.x = d.q.x; c.q.y = d.q.y; c.q.z = d.q.z; c.q.w = d.q.w;
+  c.v.x = L.v[0]; c.v.y = L.v[1]; c.v.z = L.v[2]; c.w.x = c.w.y = c.w.z = 0;
   c.updateAliases();
-  const N2 = B && k > 0.5 ? B : A, last = b[b.length - 1];
-  const st = B ? A.st + (B.st - A.st) * k : A.st;
   c.wheels.forEach((wh, i) => {
-    wh.ext = L(i, 'e'); wh.steer = wh.front ? st : 0; wh.omega = c.lon / c.P.R;
-    const s = N2.sl[i]; wh.contact = s >= 0; wh.s = Math.abs(s); wh.dirt = N2.dirt;
-    _v.set(wh.hp.x, -c.P.h, wh.hp.z).applyQuaternion(_q1); wh.pc.x = c.p.x + _v.x; wh.pc.y = c.p.y + _v.y; wh.pc.z = c.p.z + _v.z;
+    wh.ext = L.e[i]; wh.steer = wh.front ? L.st : 0; wh.omega = c.lon / c.P.R;
+    const s = L.sl[i]; wh.contact = s >= 0; wh.s = Math.abs(s); wh.dirt = L.dirt;
+    _v.set(wh.hp.x, -c.P.h, wh.hp.z).applyQuaternion(d.q); wh.pc.x = c.p.x + _v.x; wh.pc.y = c.p.y + _v.y; wh.pc.z = c.p.z + _v.z;
   });
-  c.rpm = N2.rpm; c.gear = N2.gear; c.surfDirt = N2.dirt;
+  c.rpm = L.rpm; c.gear = L.gear; c.surfDirt = L.dirt;
   const T = G.track; if (T) T.locate(c);
-  c.lap = last.lap; c.netScore = last.score;
-  if (last.done && !c.done) { c.done = true; c.finishT = last.fin; N.doneSeen++; }
+  c.lap = L.lap; c.netScore = L.score;
+  if (L.done && !c.done) { c.done = true; c.finishT = L.fin; N.doneSeen++; }
+  // pas de choc avec une voiture dont on n'a plus de nouvelles, qui vient d'être replacée, ou en mode fantôme
+  rm.noHit = !N.contact || rm.gone || lag > 500 || now < (rm.ghostUntil || 0);
+  if (c.mesh) c.mesh.visible = !(rm.gone || lag > 4000);
 }
-NETH.tick = () => {
+NETH.contact = (a, b) => {
+  if (a.remote && b.remote) return false;
+  const c = a.remote ? a : b, rm = N.rem.get(c.netPeer);
+  return !!rm && !rm.noHit;
+};
+function nameTag(c, col) {
+  if (!c.mesh || c.netTag) return;
+  const cv = document.createElement('canvas'); cv.width = 256; cv.height = 64; const x = cv.getContext('2d');
+  let fs = 34; x.font = `700 ${fs}px Barlow, sans-serif`; while (x.measureText(c.netName).width > 200 && fs > 18) { fs -= 2; x.font = `700 ${fs}px Barlow, sans-serif`; }
+  const tw = Math.min(248, x.measureText(c.netName).width + 34), x0 = (256 - tw) / 2;
+  x.fillStyle = 'rgba(12,13,16,.72)'; x.fillRect(x0, 10, tw, 44); x.fillStyle = col; x.fillRect(x0, 10, 6, 44);
+  x.fillStyle = '#fff'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(c.netName, 131, 33);
+  const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(cv), transparent: true, depthTest: false, depthWrite: false }));
+  sp.scale.set(2.4, 0.6, 1); sp.position.y = 2.0; sp.renderOrder = 20; sp.userData.aura = 1; c.mesh.add(sp); c.netTag = sp;
+}
+function tagUpdate(c) {
+  const t = c.netTag, cam = G.camera; if (!t || !cam) return;
+  const d = Math.hypot(c.p.x - cam.position.x, c.p.y - cam.position.y, c.p.z - cam.position.z);
+  t.material.opacity = clamp(1.4 - d / 160, 0, 1); t.visible = t.material.opacity > 0.02 && d > 3;
+  const s = Math.max(1, d / 45); t.scale.set(2.4 * s, 0.6 * s, 1);
+}
+NETH.tick = (dt) => {
   const now = performance.now(), cars = G.cars, pl = G.player;
-  for (const c of cars) if (c.remote) { const rm = N.rem.get(c.netPeer); if (rm) applyRemote(c, rm, now); }
-  if (N.nroom && pl && now - N.lastSend >= SEND_MS) {
+  for (const c of cars) if (c.remote) { const rm = N.rem.get(c.netPeer); if (rm) applyRemote(c, rm, now, dt); tagUpdate(c); }
+  if (N.nroom && pl && now - N.lastSend >= (N.sendMs || SEND_MS)) {
     N.lastSend = now;
     const s = G.sess, w = pl.wheels;
-    const st = [N.raceId, r(now, 10), r(pl.p.x, 100), r(pl.p.y, 100), r(pl.p.z, 100), r(pl.q.x, 1e4), r(pl.q.y, 1e4), r(pl.q.z, 1e4), r(pl.q.w, 1e4),
-      r(pl.v.x, 100), r(pl.v.y, 100), r(pl.v.z, 100), r(w[0].steer, 1000),
+    const st = [N.raceId, Math.round(now), r(pl.p.x, 100), r(pl.p.y, 100), r(pl.p.z, 100), r(pl.q.x, 1e4), r(pl.q.y, 1e4), r(pl.q.z, 1e4), r(pl.q.w, 1e4),
+      r(pl.v.x, 10), r(pl.v.y, 10), r(pl.v.z, 10), r(w[0].steer, 1000),
       r(w[0].ext, 1000), r(w[1].ext, 1000), r(w[2].ext, 1000), r(w[3].ext, 1000),
       ...w.map(x => x.contact ? r(x.s, 100) : -1), w[2].dirt ? 1 : 0,
       pl.lap | 0, pl.done ? 1 : 0, r(pl.finishT || 0, 1000), Math.round((s.drift || 0) + (s.combo || 0)), Math.round(pl.rpm || 0), r(pl.speed || 0, 10), pl.gear | 0, pl.ti | 0];
@@ -300,12 +338,14 @@ $('nNick').addEventListener('keydown', e => e.stopPropagation());
 $('nCopy').onclick = () => { try { navigator.clipboard.writeText(N.code).then(() => { $('nCopy').textContent = 'Copié'; setTimeout(() => $('nCopy').textContent = 'Copier', 1500); }, () => {}); } catch (e) {} };
 $('nBack').onclick = () => { leave(); G.show('sMain'); };
 $('nMode').onchange = () => { const m = $('nMode').value, mp = (MAPS.find(x => x.modes.includes(m)) || MAPS[0]).id; G.setMode(m, mp); fixCar(); pushInfo(); renderLobby(); };
+$('nCt').onchange = () => { store.set('ct', ctOn() ? 1 : 0); pushInfo(); };
 $('nMap').onchange = () => { G.setMode(G.sel().mode.id, $('nMap').value); pushInfo(); renderLobby(); };
 $('nStart').onclick = () => {
   if (!N.host || !N.nroom) return;
   const sl = G.sel();
   const others = players().filter(p => !p.sameTab).map(p => p.peer).sort();
-  const g = { id: Math.random().toString(36).slice(2, 10), m: sl.mode.id, mp: sl.map.id, sl: [N.me, ...others].filter(Boolean).slice(0, MAX_PLAYERS), rk: N.rq ? 1 : 0 };
+  store.set('ct', ctOn() ? 1 : 0);
+  const g = { id: Math.random().toString(36).slice(2, 10), m: sl.mode.id, mp: sl.map.id, ct: ctOn() ? 1 : 0, sl: [N.me, ...others].filter(Boolean).slice(0, MAX_PLAYERS), rk: N.rq ? 1 : 0 };
   N.nroom.presence({ p: myInfo(), g }).catch(() => {});
   launch(g);
 };

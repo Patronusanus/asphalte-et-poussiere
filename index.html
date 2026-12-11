@@ -185,6 +185,7 @@ body[data-view=race] #lobbyTag{display:none}
     <div class="crumbs"><span>Mode :</span><b id="cMode"></b></div>
     <h2 class="ttl">Choisis la carte</h2>
     <div class="list" id="mapList"></div>
+    <p id="vegCredit" class="tag" style="font-size:10px;opacity:.5;margin-top:4px;line-height:1.3"></p><script>addEventListener("load",()=>{const e=document.getElementById("vegCredit");if(e&&window.Veg)e.textContent="Végétation : "+Veg.creditsText();});</script>
     <div class="spacer"></div>
     <div class="row"><button data-back="sMain">Retour</button></div>
   </div>
@@ -305,10 +306,13 @@ body[data-view=race] #lobbyTag{display:none}
 <script src="data.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/GLTFLoader.js"></script>
 <script src="physics.js"></script>
+<script src="fusee.js"></script>
 <script src="sound.js"></script>
 <script src="music.js"></script>
 <script src="cars3d.js"></script>
+<script src="chargement.js"></script>
 <script src="lobby.js"></script>
+<script src="vegetation.js"></script>
 <script src="game.js"></script>
 <script src="livre.js"></script>
 <script src="leaderboard.js"></script>

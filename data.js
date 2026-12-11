@@ -66,7 +66,11 @@ window.GAME_DATA = (function () {
       desc: 'Monstre Groupe B des années 80 : petite citadine à moteur central turbo et 4 roues motrices. Brutal.' },
     { id: 'taiga', lag: 1.2, engineType: 'i4', turbo: true, cat: 'rally', name: 'Taïga HF Évoluzione', hp: 300, kg: 1300, drive: 'AWD', grip: 1.0, dirt: 0.98, lock: 0.64, wb: 2.48, style: 'rally', wing: 1, color: '#c62828', redline: 7000,
       shape: { L: 3.9, W: 1.76, roof: 1.4 }, box: 0.95, flare: 0.07, lights: 'quad', tails: 'box',
-      desc: 'Compacte italienne carrée aux ailes élargies, quatre phares ronds, championne du monde en série.' }
+      desc: 'Compacte italienne carrée aux ailes élargies, quatre phares ronds, championne du monde en série.' },
+    // ---------- FUSÉE ----------
+    { id: 'nova', rocket: 1, price: 5000, lag: 0.3, shiftTime: 0.04, engineType: 'v8', turbo: true, cat: 'fusee', name: 'Nova Jet-Boost', hp: 650, kg: 900, drive: 'AWD', grip: 1.25, dirt: 1.15, lock: 0.75, wb: 2.2, style: 'coupe', wing: 1, color: '#2bd96b', redline: 8000, tire: '285/35R19',
+      shape: { L: 4.2, W: 2.05, roof: 1.45 }, box: 0.7, flare: 0.1, lights: 'slim', tails: 'bar',
+      desc: 'Une caisse de baston montée sur réacteurs : boost illimité (Maj), saut et double saut (Espace), et en l\'air on la pilote comme un avion. Complètement abusée. Hors classement mondial.' },
   ];
 
   // Fiches techniques réelles des voitures d'inspiration (masse, couple, rapports, pneus...), voir car-specs.md.
@@ -96,7 +100,8 @@ window.GAME_DATA = (function () {
     { id: 'drift', name: 'Drift' },
     { id: 'street', name: 'Course de rue' },
     { id: 'touge', name: 'Touge' },
-    { id: 'rally', name: 'Rallye' }
+    { id: 'rally', name: 'Rallye' },
+    { id: 'fusee', name: 'Fusée' }
   ];
 
   // Thèmes visuels : couleurs du ciel, du sol, de la route, lumières

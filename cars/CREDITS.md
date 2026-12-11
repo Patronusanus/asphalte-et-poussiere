@@ -13,8 +13,16 @@ Modèles Sketchfab récupérés via la base Objaverse, licence CC BY 4.0, adapt�
 - tengu : « Honda Civic Type R (EK9) » par LePoint_BAT, CC BY 4.0, https://sketchfab.com/3d-models/9c16754471f64040af8661765549357f
 - akuma : « 1996 Toyota MR2 W20 » par _Sheep19, CC BY 4.0, https://sketchfab.com/3d-models/f66020ee62d741ebb0adc1ba351300db
 - sora : « Mazda Miata MX-5 NA » par Lexyc16, CC BY 4.0, https://sketchfab.com/3d-models/d51fcd44b74f4daf8012c41e0400c041
-- lionne : « 1995 Fiat Punto GT » par Karol Miklas, CC BY 4.0, https://sketchfab.com/3d-models/48db6facb4b64e99b60f36b8c01185e1
+- lionne : « Peugeot 406SX » par ANDREO12, CC BY 4.0, https://sketchfab.com/3d-models/1e129b5cdb154ab987850d6154aaa9ea (logos et textes de la livrée effacés, voir patches/modeles/debrand.py)
 - granit : « Generic Group B Hatchback » par Daniel Zhabotinsky, CC BY 4.0, https://sketchfab.com/3d-models/d78bdfc34e024ac7926853f9ae863190
 - boreal : « Mitsubishi Lancer Evolution IX » par Benit Kibabu, CC BY 4.0, https://sketchfab.com/3d-models/ee88ad9414884bdabaf0658943ac339b
 - sable : « Peugeot 205 Turbo 16 Rally Raid » par Dani Satellite, CC BY 4.0, https://sketchfab.com/3d-models/615aa16e2f1946f48bc3aca64e97b618
 - taiga : « Lancia Delta HF Integrale evo 2 » par TARANTULA, CC BY 4.0, https://sketchfab.com/3d-models/85614131e0dc4613a948472aaa935fc7
+
+## Accessoires de chicane (fichiers prop_*.glb)
+Même source (Sketchfab via Objaverse, CC BY 4.0), allégés et mis à l'échelle (patches/chicanes/prop.mjs) :
+- prop_barrier : « Plastic Barrier » par HardWireStudio, CC BY 4.0, https://sketchfab.com/3d-models/7976e87b01c24a438b4f7caf2ba52b76
+- prop_tyres : « Tire Stack » par Almonds321, CC BY 4.0, https://sketchfab.com/3d-models/1159eb8d522b4d7aac16ad0c62075335
+- prop_bale : « Hay Bales » par FrodoUndead, CC BY 4.0, https://sketchfab.com/3d-models/6b775049e57e4d9da87977905493ebfb
+- prop_cone : « Traffic cone (Game ready) » par PT34, CC BY 4.0, https://sketchfab.com/3d-models/8cdac192abd044988c314eeb6377a3a0
+- nova : « Green Bug Stylized Scifi Car Free » par ferofluid, CC BY 4.0, https://sketchfab.com/3d-models/34f1a7734d474b34a8291f613a581ccb

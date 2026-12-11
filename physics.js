@@ -381,7 +381,7 @@ class Car {
   }
   pointVel(r, out) { cross(this.w, r, out); out.x += this.v.x; out.y += this.v.y; out.z += this.v.z; return out; }
   collide(env, dt) {
-    const q = this.q, p = this.p, t = this.tmp; let hit = 0;
+    const q = this.q, p = this.p, t = this.tmp; let hit = 0, hw = 0; /*PENALITE*/
     for (const c of this.corners) {
       const r = qrot(q, c.p.x, c.p.y, c.p.z, t.d), px = p.x + r.x, py = p.y + r.y, pz = p.z + r.z;
       const g = env.ground(c.hint, px, pz);
@@ -397,7 +397,7 @@ class Car {
         const sg = Math.sign(g.lat), nx = g.tz * sg, nz = -g.tx * sg, pw = Math.abs(g.lat) - g.wallD;
         p.x += nx * pw * 0.8; p.z += nz * pw * 0.8;
         const vp = this.pointVel(r, t.e), vn = vp.x * nx + vp.z * nz;
-        if (vn < 0) { const vt = { x: vp.x - nx * vn, y: 0, z: vp.z - nz * vn }; this.impulse(r.x, r.y, r.z, nx, 0, nz, vn, 0.08, 0.3, vt); hit = Math.max(hit, -vn); }
+        if (vn < 0) { const vt = { x: vp.x - nx * vn, y: 0, z: vp.z - nz * vn }; this.impulse(r.x, r.y, r.z, nx, 0, nz, vn, 0.08, 0.3, vt); hit = Math.max(hit, -vn); } hw = Math.max(hw, 0.5, -vn);
       }
     }
     // obstacles du décor (troncs, rochers, maisons...) : on teste les coins bas et le milieu de chaque face
@@ -408,10 +408,10 @@ class Car {
           if (d >= s.r || d < 1e-4) continue;
           const nx = dx / d, nz = dz / d, pen = s.r - d; p.x += nx * pen * 0.8; p.z += nz * pen * 0.8;
           const vp = this.pointVel(r, t.e), vn = vp.x * nx + vp.z * nz;
-          if (vn < 0) { const vt = { x: vp.x - nx * vn, y: 0, z: vp.z - nz * vn }; this.impulse(r.x, r.y, r.z, nx, 0, nz, vn, 0.05, 0.4, vt); hit = Math.max(hit, -vn); } }
+          if (vn < 0) { const vt = { x: vp.x - nx * vn, y: 0, z: vp.z - nz * vn }; this.impulse(r.x, r.y, r.z, nx, 0, nz, vn, 0.05, 0.4, vt); hit = Math.max(hit, -vn); } hw = Math.max(hw, 0.5, -vn); }
       }
     }
-    this.hitV = hit;
+    this.hitV = hit; this.wallV = hw; // wallV : contact mur/barrière/obstacle (0 = aucun)
   }
   updateAliases() {
     const t = this.tmp, ez = qrot(this.q, 0, 0, 1, t.a), ex = qrot(this.q, 1, 0, 0, t.b);

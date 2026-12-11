@@ -91,6 +91,7 @@ const LBH = window.LBH = {
     if (Math.abs(c.lat) > T.edge + 15) { run.offT += dt; if (run.offT > 1) bad('hors piste'); } else run.offT = Math.max(0, run.offT - dt * 0.5);
     if (run.vmax && c.speed > run.vmax * 1.25 + 8 && !c.air) bad('vitesse anormale');
     if (window.__aiPlayer) bad('pilote auto');
+    if (c.spec && c.spec.rocket) bad('voiture-fusée hors classement');
   },
   lap(lt, mode, map, p) { // tour bouclé (contre-la-montre sur circuit : le classement garde le meilleur tour)
     const ok = run.lap; run.lap = true;

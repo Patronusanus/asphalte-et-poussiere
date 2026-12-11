@@ -17,8 +17,8 @@ const nf = n => Math.round(n).toLocaleString('fr-FR');
 const WELCOME = 300, EARN_MAX = 250, EARN_GAP = 40000, DAY_MAX = 4000;
 // voitures : les 2 moins puissantes de chaque catégorie sont offertes, les autres se paient selon le rapport poids/puissance
 const FREE = new Set();
-for (const cat of new Set(CARS.map(c => c.cat))) CARS.filter(c => c.cat === cat).sort((a, b) => a.hp - b.hp).slice(0, 2).forEach(c => FREE.add(c.id));
-const carPrice = c => FREE.has(c.id) ? 0 : Math.round((300 + c.hp / c.kg * 6000) / 50) * 50;
+for (const cat of new Set(CARS.map(c => c.cat))) if (cat !== 'fusee') CARS.filter(c => c.cat === cat).sort((a, b) => a.hp - b.hp).slice(0, 2).forEach(c => FREE.add(c.id));
+const carPrice = c => FREE.has(c.id) ? 0 : c.price ? c.price : Math.round((300 + c.hp / c.kg * 6000) / 50) * 50;
 // b = bonus de l'aura en % : acc (couple moteur), vit (vitesse de pointe, via la traînée), grip (adhérence), frein (force de freinage)
 const AURAS = [
   { id: 'eclair', name: 'Éclair bleu', col: '#38b6ff', price: 600, d: 'Un halo électrique qui s’allume quand tu prends de la vitesse.', b: { vit: 4 } },
@@ -320,7 +320,7 @@ async function searchLoop() {
   if (!a) { stopSearch(); renderMulti(); stat('Service en ligne injoignable pour le moment. Réessaie dans un instant.'); return; }
   const el = (Date.now() - s.t0) / 1000, band = 150 + Math.floor(el / 5) * 60, now = Date.now() + W.skew;
   const list = await mmList(s.q); if (M.search !== s) return;
-  const cands = Object.entries(list).filter(([k, e]) => k !== a.uid && e && typeof e.c === 'string' && /^[A-Z0-9]{4}$/.test(e.c) && now - e.t < 30000 && (e.n | 0) < 6 && (!s.ranked || Math.abs((e.r | 0) - R.rp) <= band))
+  const cands = Object.entries(list).filter(([k, e]) => k !== a.uid && e && typeof e.c === 'string' && /^[A-Z0-9]{4}$/.test(e.c) && now - e.t < 30000 && (e.n | 0) < 8 && (!s.ranked || Math.abs((e.r | 0) - R.rp) <= band))
     .sort((x, y) => (y[1].n | 0) - (x[1].n | 0) || x[1].t - y[1].t);
   if (!s.host) {
     if (cands.length) { // on rejoint le salon déjà annoncé
@@ -368,8 +368,8 @@ function watchRoom() {
       if (s.ranked && el >= 25 && AI_MODES.includes(M.mode) && !$('mmAI')) { const b = document.createElement('button'); b.id = 'mmAI'; b.textContent = 'Personne ? Course classée contre l’IA de ton niveau'; b.onclick = () => { stopSearch(); aiRanked(); }; $('nStart').before(b); }
     } else if (s.host) {
       const left = Math.ceil((goAt - Date.now()) / 1000);
-      info.textContent = `${n} pilotes · départ dans ${Math.max(0, left)} s${n < 6 ? ' (on attend d’autres pilotes)' : ''}`;
-      if (left <= 0 || n >= 6) { clearInterval(M.timer); unannounce(); pickMap(true); N.api.start(); }
+      info.textContent = `${n} pilotes · départ dans ${Math.max(0, left)} s${n < 8 ? ' (on attend d’autres pilotes)' : ''}`;
+      if (left <= 0 || n >= 8) { clearInterval(M.timer); unannounce(); pickMap(true); N.api.start(); }
     } else info.textContent = `${n} pilotes · départ imminent…`;
   }, 500);
 }
