@@ -262,6 +262,6 @@ function rules() {
     } }
   return JSON.stringify({ rules: { lb } }, null, 1);
 }
-window.LB = { open, submit, rules, on: ON };
+window.LB = { open, submit, rules, on: ON, api: { token, dbGet, dbPut, http, nick, DB, NS, authInfo: () => auth } };
 if (ON) setTimeout(() => flushPending().catch(() => {}), 3000);
 })();

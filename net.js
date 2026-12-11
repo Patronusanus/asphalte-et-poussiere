@@ -94,6 +94,7 @@ function myInfo() {
   const sl = G.sel();
   const o = { n: N.nick, h: N.host ? 1 : 0, c: sl.car.id, k: sl.color };
   if (N.host) { o.m = sl.mode ? sl.mode.id : 'course'; o.mp = sl.map ? sl.map.id : ''; }
+  if (window.ECOH) Object.assign(o, ECOH.info()); // rang et aura
   return o;
 }
 function pushInfo() { if (N.nroom) N.nroom.presence({ p: myInfo() }).catch(() => {}); }
@@ -206,7 +207,7 @@ function renderLobby() {
 // ---------------- Course ----------------
 function launch(g) {
   if (typeof g.m !== 'string' || typeof g.mp !== 'string') return;
-  N.raceId = g.id; N.slots = g.sl.filter(x => typeof x === 'string').slice(0, MAX_PLAYERS);
+  N.raceId = g.id; N.ranked = !!g.rk; N.slots = g.sl.filter(x => typeof x === 'string').slice(0, MAX_PLAYERS);
   G.setMode(g.m, g.mp);
   const sl = G.sel(); if (!sl.mode || sl.mode.id !== g.m || !sl.map || sl.map.id !== g.mp) return;
   for (const rm of N.rem.values()) { rm.buf.length = 0; rm.lastT = -1; rm.car = null; }
@@ -304,9 +305,10 @@ $('nStart').onclick = () => {
   if (!N.host || !N.nroom) return;
   const sl = G.sel();
   const others = players().filter(p => !p.sameTab).map(p => p.peer).sort();
-  const g = { id: Math.random().toString(36).slice(2, 10), m: sl.mode.id, mp: sl.map.id, sl: [N.me, ...others].filter(Boolean).slice(0, MAX_PLAYERS) };
+  const g = { id: Math.random().toString(36).slice(2, 10), m: sl.mode.id, mp: sl.map.id, sl: [N.me, ...others].filter(Boolean).slice(0, MAX_PLAYERS), rk: N.rq ? 1 : 0 };
   N.nroom.presence({ p: myInfo(), g }).catch(() => {});
   launch(g);
 };
+N.api = { enter: (c, h) => enter(c, h), leave, players, pushInfo, start: () => $('nStart').onclick() }; // utilisé par eco.js (recherche d'adversaires)
 window.__net = N;
 })();

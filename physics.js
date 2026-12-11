@@ -87,7 +87,7 @@ class Car {
     this.Tbmax = 1.35 * m * G * P.R;
     this.rearStiff = spec.cat === 'drift' ? 0.74 : spec.drive === 'FWD' ? 0.8 : 0.72; this.rearGrip = spec.cat === 'drift' ? 1.04 : 1.04; // couple de freinage total
     // pneus : largeur et flanc (avant/arrière) → charge de référence et angle de pic
-    this.TMU = (typeof window !== 'undefined' && window.GAME_DATA && window.GAME_DATA.TYRE_MU) || 1.22;
+    this.TMU = ((typeof window !== 'undefined' && window.GAME_DATA && window.GAME_DATA.TYRE_MU) || 1.22) * 1.06; // +6 % d'adhérence (demande de Lucas, 2026-12-11)
     const tyF = tireWidth(spec.tireF || spec.tire), tyR = tireWidth(spec.tire);
     // roues : 0 AVG, 1 AVD, 2 ARG, 3 ARD
     this.wheels = [];
