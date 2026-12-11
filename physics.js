@@ -56,10 +56,11 @@ function carParams(spec) {
     L: spec.Lm || d[0], W: spec.Wm || d[1], Hb: d[2], Hr: d[3], wb: spec.wb, fw,
     h: spec.cgH ? spec.cgH : rally ? 0.52 : st === 'super' ? 0.42 : st === 'sedan' || st === 'muscle' ? 0.5 : 0.46,
     tw: spec.track || d[1] - 0.24, R: tireRadius(spec.tire) || spec.tireR || 0.33, travel: rally ? 0.34 : 0.2,
-    fHz: rally ? [1.45, 1.5] : st === 'super' ? [2.3, 2.4] : cat === 'drift' ? [2.0, 2.2] : [1.85, 1.95],
-    arb: rally ? [0.35, 0.25] : cat === 'drift' ? [0.5, 0.5] : spec.drive === 'FWD' ? [0.45, 0.85] : [0.65, 0.4], // traction : barre arrière raide (l'arrière travaille, lift-off possible)
+    fHz: rally ? [1.5, 1.55] : st === 'super' ? [2.3, 2.4] : cat === 'drift' ? [2.0, 2.2] : [1.85, 1.95],
+    arb: rally ? [0.9, 0.65] : cat === 'drift' ? [0.5, 0.5] : spec.drive === 'FWD' ? [0.45, 0.85] : [0.65, 0.4], // traction : barre arrière raide (l'arrière travaille, lift-off possible)
     lsd: spec.drive === 'FWD' ? 0.25 : cat === 'drift' ? 0.75 : rally ? 0.55 : cat === 'touge' ? 0.5 : 0.35,
     split: spec.drive === 'RWD' ? 0 : spec.drive === 'FWD' ? 1 : (spec.split != null ? spec.split : 0.4),
+    damp: rally ? [0.62, 1.05, 0.09] : [0.3, 0.55, 0], // RALLYE-SUSP : [bosse, détente, vitesse de coude m/s] amortisseurs dégressifs en rallye
     bias: rally ? 0.6 : 0.65,
     CdA: spec.CdA ? spec.CdA : st === 'super' || st === 'gt' ? 0.66 : rally ? 0.8 : 0.72,
     ClA: st === 'super' ? 0.95 : st === 'gt' ? 0.5 : spec.wing > 1 ? 0.45 : spec.wing ? 0.25 : 0.12
@@ -95,7 +96,7 @@ class Car {
       const front = i < 2, left = i % 2 === 0, mc = m * G * (front ? P.fw : 1 - P.fw) / 2 / G;
       const fhz = P.fHz[front ? 0 : 1], k = (TAU * fhz) ** 2 * mc, xs = mc * G / k;
       const cc = 2 * Math.sqrt(k * mc);
-      this.wheels.push({ i, front, left, k, cb: cc * 0.3, cr: cc * 0.55, arb: k * P.arb[front ? 0 : 1], xs,
+      this.wheels.push({ i, front, left, k, cb: cc * P.damp[0], cr: cc * P.damp[1], dk: P.damp[2], arb: k * P.arb[front ? 0 : 1], xs,
         hp: v3((left ? 1 : -1) * P.tw / 2, P.R - P.h + (P.travel - xs), front ? this.a : -this.b),
         x: xs, xPrev: xs, ext: P.travel - xs, contact: true, omega: 0, kappa: 0, ta: 0, mu: 1.2, Fz: mc * G, Fx: 0, Fy: 0, s: 0, steer: 0,
         Iw: front && P.split === 0 ? 1.0 : 1.4, drive: front ? P.split : 1 - P.split, hint: { x: 0, z: 0, ti: 0 }, dirt: 0, absT: 0, pc: v3(), vlong: 0,
@@ -207,7 +208,8 @@ class Car {
       if (!wh.contact) { wh.Fx = wh.Fy = 0; wh.Fz = 0; wh.s = 0; wh.kappa *= 0.9; wh.ta *= 0.9; continue; }
       const g = wh.g;
       const xd = (wh.x - wh.xPrev) / dt;
-      let Fs = wh.k * wh.x + (xd > 0 ? wh.cb : wh.cr) * xd + (wh.arbF || 0);
+      const cd = xd > 0 ? wh.cb : wh.cr, axd = Math.abs(xd); // amortisseur dégressif : au-delà du coude, pente réduite à 35 %
+      let Fs = wh.k * wh.x + (wh.dk && axd > wh.dk ? Math.sign(xd) * cd * (wh.dk + (axd - wh.dk) * 0.35) : cd * xd) + (wh.arbF || 0);
       const bs = P.travel - 0.025; if (wh.x > bs) Fs += wh.k * 12 * (wh.x - bs) + wh.cr * 2 * Math.max(xd, 0);
       Fs = Math.max(0, Fs); wh.Fz = Fs;
       // point de contact

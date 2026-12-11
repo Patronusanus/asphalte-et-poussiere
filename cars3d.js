@@ -361,6 +361,7 @@ function build(spec, color, P) {
   };
   const hcZ = st.ws0 + (hL - st.ws0) * 0.38, hcN = topY(hL - 0.05); // vue capot : posée sur le capot, hauteur réglée pour que le bord avant reste ~16° sous l'horizon (capot dans le bas de l'écran)
   root.userData = { body, wheels, paint, blob, R, hoodCam: { y: Math.max(topY(hcZ) + 0.13, hcN + Math.tan(0.28) * (hL - hcZ)), z: zc(hcZ), nose: zc(hL) }, mkCockpit, lidCut };
+  withGLB(root, spec, color, P || {});
   return root;
 }
 let _blob = null;
@@ -387,5 +388,119 @@ function fitImported(gltfScene, P, spec) {
   return g;
 }
 
-window.CarModels = { build, makeEnv, STYLES, fitImported, R };
+// --------- modèles 3D détaillés (Sketchfab via Objaverse, licences CC BY 4.0) ---------
+// Fichiers cars/<id>.glb (≈40k triangles) et cars/<id>_lo.glb (≈7k) préparés hors ligne : axe Z = avant, roues découpées
+// en nœuds WFL/WFR/WRL/WRR (pivot au centre de roue), matériau de carrosserie nommé PAINT, logos et plaques retirés.
+// La voiture procédurale reste construite (repli si le fichier manque, vue cockpit, collisions inchangées).
+const GLB = {
+  kaze: { t: "Nissan Silvia S13", a: "Lexyc16", u: 'e398ad20e83d42e581ab43438d5b6e49', l: 'CC BY 4.0', p: 1 },
+  vortex: { t: "1965 Ford Mustang", a: "David_Holiday", u: '7e93cc22b96a4788897a513374ef4486', l: 'CC BY 4.0', p: 1 },
+  hayate: { t: "Toyota Supra 1997", a: "David_Holiday", u: '9d5567162cc44e70a3b6cb7279e09d1e', l: 'CC BY 4.0', p: 1 },
+  brisa: { t: "Toyota AE86 Trueno - Initial D spec", a: "Daniel Zhabotinsky", u: '59a0eaaa2af144b2956957e7032d0221', l: 'CC BY 4.0', p: 0 },
+  hachi: { t: "Toyota Corolla AE86 Trueno", a: "Lexyc16", u: 'fe02fba6302e450ea8424591493341ea', l: 'CC BY 4.0', p: 1 },
+  strada: { t: "Nissan Skyline R34 GT-R", a: "Lexyc16", u: 'ff8fb2251dfa4bb9979e7022c5a6666c', l: 'CC BY 4.0', p: 1 },
+  furia: { t: "Lamborghini Gallardo 2010", a: "Artem P", u: 'ff0eb2242d0e42eb8b7034b4db639e56', l: 'CC BY 4.0', p: 1 },
+  lynx: { t: "Porsche 911 (930) Turbo 1975", a: "Lexyc16", u: 'de1ffd344c41481892511f7fd332c136', l: 'CC BY 4.0', p: 0 },
+  mirage: { t: "BMW M3 E30", a: "Lexyc16", u: '81e322dbf656444d861e53e8b402c1db', l: 'CC BY 4.0', p: 1 },
+  kitsune: { t: "Mazda RX-7 FD", a: "Lexyc16", u: 'd35ff630df614771b82e7b2f59035b1e', l: 'CC BY 4.0', p: 1 },
+  tengu: { t: "Honda Civic Type R (EK9)", a: "LePoint_BAT", u: '9c16754471f64040af8661765549357f', l: 'CC BY 4.0', p: 1 },
+  akuma: { t: "1996 Toyota MR2 W20", a: "_Sheep19", u: 'f66020ee62d741ebb0adc1ba351300db', l: 'CC BY 4.0', p: 0 },
+  sora: { t: "Mazda Miata MX-5 NA", a: "Lexyc16", u: 'd51fcd44b74f4daf8012c41e0400c041', l: 'CC BY 4.0', p: 1 },
+  lionne: { t: "1995 Fiat Punto GT", a: "Karol Miklas", u: '48db6facb4b64e99b60f36b8c01185e1', l: 'CC BY 4.0', p: 1 },
+  granit: { t: "Generic Group B Hatchback", a: "Daniel Zhabotinsky", u: 'd78bdfc34e024ac7926853f9ae863190', l: 'CC BY 4.0', p: 1 },
+  boreal: { t: "Mitsubishi Lancer Evolution IX", a: "Benit Kibabu", u: 'ee88ad9414884bdabaf0658943ac339b', l: 'CC BY 4.0', p: 1 },
+  sable: { t: "Peugeot 205 Turbo 16 Rally Raid", a: "Dani Satellite", u: '615aa16e2f1946f48bc3aca64e97b618', l: 'CC BY 4.0', p: 0 },
+  taiga: { t: "Lancia Delta HF Integrale evo 2", a: "TARANTULA", u: '85614131e0dc4613a948472aaa935fc7', l: 'CC BY 4.0', p: 1 },
+};
+const GLB_BASE = window.CAR_GLB_BASE || 'cars/';
+const glbCache = {};
+function dequant(geo) { // r128 : les attributs quantifiés (KHR_mesh_quantization) sont convertis en flottants pour fusion/ombres/auras
+  for (const k in geo.attributes) { const a = geo.attributes[k]; if (!a.normalized || a.array instanceof Float32Array) continue;
+    const arr = a.array, max = arr instanceof Int8Array ? 127 : arr instanceof Uint8Array ? 255 : arr instanceof Int16Array ? 32767 : arr instanceof Uint16Array ? 65535 : 1;
+    const n = a.count, sz = a.itemSize, f = new Float32Array(n * sz), get = [a.getX, a.getY, a.getZ, a.getW];
+    for (let i = 0; i < n; i++) for (let j = 0; j < sz; j++) f[i * sz + j] = Math.max(get[j].call(a, i) / max, -1);
+    geo.setAttribute(k, new THREE.BufferAttribute(f, sz)); }
+  if (!geo.attributes.normal) geo.computeVertexNormals();
+}
+function loadGLB(id, lo) {
+  const key = id + (lo ? '_lo' : ''); const c = glbCache[key]; if (c) return c.p;
+  const e = glbCache[key] = {};
+  e.p = new Promise(res => {
+    if (!THREE.GLTFLoader || !GLB[id]) return res(null);
+    new THREE.GLTFLoader().load(GLB_BASE + key + (window.CAR_GLB_EXT || '.glb'), g => { // .glb (site public) ou glTF JSON (.json, artifact claude.ai)
+      const sc = g.scene; sc.updateMatrixWorld(true);
+      const W = {}; let body = null, info = null;
+      sc.traverse(n => { if (/^W[FR][LR]$/.test(n.name) && !W[n.name]) W[n.name] = n; else if (n.name === 'BODY' && !body) body = n; if (!info && n.userData && n.userData.car) info = n.userData.car; });
+      if (!info || !info.wheels) { console.warn('modèle sans données de roues', key); return res(null); }
+      if (!body || Object.keys(W).length < 4) { console.warn('modèle incomplet', key); return res(null); }
+      sc.traverse(o => { if (o.isMesh) { dequant(o.geometry); o.castShadow = true; o.receiveShadow = false;
+        const m = o.material; if (m && m.map) m.map.anisotropy = 4; if (m && m.transparent) { m.depthWrite = false; o.castShadow = false; o.renderOrder = 2; } } });
+      // capot : point de vue « capot » calculé sur la vraie carrosserie
+      const bb = new THREE.Box3().setFromObject(body), nose = bb.max.z, Lm = bb.max.z - bb.min.z, hz = nose - 0.25 * Lm, v = new THREE.Vector3();
+      let top = 0, topN = 0;
+      body.traverse(o => { if (!o.isMesh) return; const p = o.geometry.attributes.position; o.updateMatrixWorld(true);
+        for (let i = 0; i < p.count; i++) { v.fromBufferAttribute(p, i).applyMatrix4(o.matrixWorld); if (Math.abs(v.x) > 0.3) continue;
+          if (Math.abs(v.z - hz) < 0.08) top = Math.max(top, v.y); if (v.z > nose - 0.12) topN = Math.max(topN, v.y); } });
+      // centres de roue : données écrites à la préparation (la quantification déplace l'origine des nœuds)
+      const ws = info.wheels.filter(w => W[w.n]).map(w => ({ n: W[w.n], x: w.x, y: w.y, z: w.z, front: w.n[1] === 'F' }));
+      const zF = ws.filter(w => w.front).reduce((s, w) => s + w.z, 0) / 2, zR = ws.filter(w => !w.front).reduce((s, w) => s + w.z, 0) / 2;
+      const rF = ws.filter(w => w.front).reduce((s, w) => s + w.y, 0) / 2, rR = ws.filter(w => !w.front).reduce((s, w) => s + w.y, 0) / 2;
+      e.d = { body, ws, zF, zR, rF, rR, nose, hood: { y: Math.max(top + 0.12, topN + Math.tan(0.28) * (nose - hz)), z: hz } };
+      res(e.d);
+      try { dispatchEvent(new CustomEvent('carmodel', { detail: id })); } catch (er) {}
+    }, undefined, err => { console.warn('modèle 3D indisponible', key, err && err.message || err); res(null); });
+  });
+  return e.p;
+}
+const lamb = new Map();
+function lambert(m) { if (!m || !m.isMeshStandardMaterial) return m; let r = lamb.get(m); if (r) return r;
+  r = new THREE.MeshLambertMaterial({ color: m.color.clone(), map: m.map, emissive: m.emissive.clone(), emissiveMap: m.emissiveMap, transparent: m.transparent, opacity: m.opacity, side: m.side, alphaTest: m.alphaTest, depthWrite: m.depthWrite });
+  if (m.metalness > 0.5) r.color.multiplyScalar(0.75); lamb.set(m, r); return r; }
+function attachGLB(root, spec, color, P, d) {
+  const ud = root.userData; if (!ud || ud.glb || !ud.body) return;
+  const Rp = P.R || R, s = (P.a + P.b) / Math.max(0.5, d.zF - d.zR);
+  const g = new THREE.Group(); g.name = 'glb';
+  const body = d.body.clone(true);
+  const holder = new THREE.Group(); holder.add(body); holder.scale.setScalar(s);
+  holder.position.set(0, Rp - (d.rF + d.rR) / 2 * s, P.a - d.zF * s); g.add(holder);
+  // peinture : couleur choisie (sauf textures sombres/livrées)
+  const paintCol = new THREE.Color(color || spec.color || '#ffffff').convertSRGBToLinear(); // glTF = couleurs linéaires
+  let paintM = null;
+  const fix = o => { if (!o.isMesh) return; const one = m => {
+      if (m && m.name === 'PAINT' && GLB[spec.id].p) { // vernis façon peinture auto (comme les carrosseries procédurales)
+        if (!paintM) { const o2 = { color: paintCol, map: m.map, metalness: 0.45, roughness: 0.32, envMapIntensity: 1.1 };
+          paintM = P.mat === 1 || !THREE.MeshPhysicalMaterial ? new THREE.MeshStandardMaterial(o2) : new THREE.MeshPhysicalMaterial(Object.assign(o2, { clearcoat: 1, clearcoatRoughness: 0.05 }));
+          paintM.name = 'PAINT'; }
+        m = paintM; }
+      return P.mat === 0 ? lambert(m) : m; };
+    o.material = Array.isArray(o.material) ? o.material.map(one) : one(o.material); };
+  body.traverse(fix);
+  // roues : on remplace le contenu des pivots procéduraux (même ordre : gauche = x > 0)
+  for (const w of ud.wheels) {
+    const front = w.front, left = w.piv.position.x > 0;
+    const src = d.ws.find(q => q.front === front && (q.x > 0) === left) || d.ws.find(q => q.front === front);
+    if (!src) continue;
+    w.piv.traverse(o => { if (o.isMesh) o.visible = false; });
+    const wn = src.n.clone(true); wn.traverse(fix);
+    const k = Rp / Math.max(0.05, src.y * s), sg = new THREE.Group(), wg = new THREE.Group();
+    wg.position.set(-src.x, -src.y, -src.z); wg.add(wn); sg.add(wg); sg.scale.setScalar(s * k);
+    w.spin.add(sg); w.piv.position.x = src.x * s; w.glbWheel = sg;
+  }
+  root.add(g); ud.glb = g; ud.body.visible = false;
+  const hc = d.hood; ud.hoodCam = { y: hc.y * s + holder.position.y, z: hc.z * s + holder.position.z, nose: d.nose * s + holder.position.z };
+  // vue cockpit : on repasse sur l'habitacle procédural (planche, compteurs, volant) et on cache la carrosserie détaillée
+  const cut = ud.lidCut;
+  ud.lidCut = on => { if (cut) cut(on); g.visible = !on; ud.body.visible = !!on; };
+  if (ud.cockpit && ud.cockpit.visible) ud.lidCut(true);
+}
+function withGLB(root, spec, color, P) {
+  if (!GLB[spec.id] || P.noGlb || !window.THREE.GLTFLoader) return;
+  const lo = !!P.lo, c = glbCache[spec.id + (lo ? '_lo' : '')];
+  if (c && c.d) { attachGLB(root, spec, color, P, c.d); return; }
+  loadGLB(spec.id, lo).then(d => { if (d) attachGLB(root, spec, color, P, d); });
+}
+function credit(id) { const m = GLB[id]; return m ? 'Modèle 3D : « ' + m.t + ' » par ' + m.a + ' (' + m.l + ', Sketchfab), adapté pour le jeu' : ''; }
+function preload(ids, lo) { return Promise.all(ids.map(id => loadGLB(id, lo))); }
+
+window.CarModels = { build, makeEnv, STYLES, fitImported, R, GLB, credit, preload, loadGLB };
 })();

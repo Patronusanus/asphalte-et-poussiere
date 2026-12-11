@@ -643,6 +643,80 @@ function buildWorld(map, T) {
       inst(new THREE.BoxGeometry(1, 1, 1), stdMat({ color: '#7a5a3a' }), fence);
       if (RT === 'gravel') scatter(mergeColored([[new THREE.CylinderGeometry(0.15, 0.2, 5, 6).translate(0, 2.5, 0), '#e8e4da'], [new THREE.IcosahedronGeometry(1.8, 0).translate(0, 5.6, 0), '#7fa03c']]), vc, Math.round(500 * dens), 2, 60, 0.7, 1.3, { solid: 0.25 }); // bouleaux
     }
+
+    // ======== RALLYE-PLUS : chicanes (mode Rallye), gués, piles de pneus, panneaux officiels de spéciale ========
+    { const rallyMode = mode && mode.id === 'rallye', tar = RT === 'tarmac', sand = RT === 'sand';
+      const gy = (i, l) => { const [x, z] = lat(i, l); return Math.abs(l) <= T.edge ? T.Y[i] : T.terrainH(x, z); }; // sur la route : niveau de la route, hors route : le sol
+      const nearJump = s => (T.jumps || []).some(j => Math.abs(j - s) < 140);
+      const sign = (txt, bg, fg, w2, h2, draw) => canvasTex(256, Math.round(256 * h2 / w2), (g, W, H) => { g.fillStyle = bg; g.fillRect(0, 0, W, H); g.strokeStyle = fg; g.lineWidth = 8; g.strokeRect(6, 6, W - 12, H - 12); if (draw) draw(g, W, H); if (txt) { g.fillStyle = fg; g.font = 'bold ' + Math.round(H * 0.3) + 'px sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(txt, W / 2, H * (draw ? 0.78 : 0.52)); } });
+      const chequer = (g, W, H) => { const c = 12, s0 = W * 0.3, y0 = H * 0.14, sz = (W * 0.4) / 5; for (let a = 0; a < 5; a++) for (let b = 0; b < 3; b++) { g.fillStyle = (a + b) % 2 ? '#111' : '#fff'; g.fillRect(s0 + a * sz, y0 + b * sz, sz, sz); } };
+      const boards = [], postsB = [];
+      function board(i, l, tex, w, h, up) { const [x, z] = lat(i, l), y = T.terrainH(x, z); const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), stdMat({ map: tex, side: THREE.DoubleSide, emissive: '#151515', emissiveMap: tex })); m.position.set(x, y + up, z); m.rotation.y = faceYaw(i); grp.add(m); postsB.push([x, y + (up - h / 2) / 2, z, 0, 0.08, up - h / 2, 0.08]); T.addSolid(x, z, 0.12); }
+      // --- départ : cabane de chronométrage + feu de départ + panneau rouge
+      if (!closed) { const i = T.idx(T.startI + 2), [hx, hz] = lat(i, -(T.edge + 4.2)), hy = T.terrainH(hx, hz);
+        const hut = mergeColored([[new THREE.BoxGeometry(2.4, 2.3, 2.2).translate(0, 1.15, 0), '#e9e4d8'], [new THREE.BoxGeometry(2.7, 0.15, 2.5).translate(0, 2.38, 0), '#c0392b'], [new THREE.BoxGeometry(0.06, 0.8, 1.4).translate(1.21, 1.45, 0), '#2b3a4a']]);
+        const hm = new THREE.Mesh(hut, stdMat({ color: '#fff', vertexColors: true })); hm.position.set(hx, hy, hz); hm.rotation.y = alongYaw(i) + Math.PI / 2; hm.castShadow = q > 1; grp.add(hm); T.addSolid(hx, hz, 1.5);
+        const [lx, lz] = lat(i, -(T.edge + 1.6)), ly = T.terrainH(lx, lz), tree = new THREE.Group(); tree.add(new THREE.Mesh(new THREE.BoxGeometry(0.1, 1.9, 0.1), stdMat({ color: '#444' })).translateY(0.95));
+        const box = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.9, 0.2), stdMat({ color: '#111' })); box.position.y = 2.2; tree.add(box);
+        for (const [k, c] of [[0, '#ff2a1a'], [1, '#ff2a1a'], [2, '#28ff5a']]) { const b = new THREE.Mesh(new THREE.CircleGeometry(0.1, 12), new THREE.MeshBasicMaterial({ color: c })); b.position.set(0, 2.5 - k * 0.28, -0.11); b.rotation.y = Math.PI; tree.add(b); }
+        tree.position.set(lx, ly, lz); tree.rotation.y = alongYaw(i); grp.add(tree); T.addSolid(lx, lz, 0.2);
+        board(T.idx(T.startI - 6), -(T.edge + 2.2), sign('DÉPART', '#d01818', '#fff', 1.2, 0.8), 1.2, 0.8, 1.9);
+        // arrivée lancée : panneau jaune 100 m avant, rouge à la ligne
+        let f100 = T.finishI; while (f100 > 0 && T.S[T.finishI] - T.S[f100] < 100) f100--;
+        const yel = sign('', '#ffd21a', '#111', 1.2, 0.8, chequer), red = sign('', '#d01818', '#fff', 1.2, 0.8, chequer);
+        for (const sd of [-1, 1]) { board(f100, sd * (T.edge + 2.2), yel, 1.2, 0.8, 1.9); board(T.finishI, sd * (T.edge + 2.2), red, 1.2, 0.8, 1.9); }
+        T.notes.push({ i: Math.max(0, f100 - 30), text: 'Arrivée lancée, à fond !', sev: 0 }); }
+      // --- points radio / SOS tous les ~1,5 km
+      { const radio = sign('', '#1f5fbf', '#fff', 1, 1, (g, W, H) => { g.strokeStyle = '#fff'; g.lineWidth = 9; for (let r = 1; r <= 3; r++) { g.beginPath(); g.arc(W / 2, H * 0.62, r * 26, -Math.PI * 0.8, -Math.PI * 0.2); g.stroke(); } g.fillStyle = '#fff'; g.beginPath(); g.arc(W / 2, H * 0.62, 10, 0, TAU); g.fill(); });
+        for (let s = 750; s < T.len - 300; s += 1500) { let i = 0; while (i < n - 1 && T.S[i] < s) i++; board(i, -(WD + 2.4), radio, 0.8, 0.8, 1.7); } }
+      // --- piles de pneus (asphalte) / bottes de paille (terre) à l'extérieur des virages serrés
+      const tyreStack = mergeColored([[new THREE.CylinderGeometry(0.42, 0.42, 0.24, 14).translate(0, 0.13, 0), '#17181b'], [new THREE.CylinderGeometry(0.42, 0.42, 0.24, 14).translate(0, 0.38, 0), '#f2f2f2'], [new THREE.CylinderGeometry(0.42, 0.42, 0.24, 14).translate(0, 0.63, 0), '#17181b'], [new THREE.CylinderGeometry(0.2, 0.2, 0.02, 10).translate(0, 0.76, 0), '#050505']]);
+      const tyres = [], sq = [];
+      if (tar) for (const i0 of sharp) { const so = sideOut(i0); for (let dk = -4; dk <= 4; dk += 2) { const i = T.idx(i0 + dk), l = so * (T.edge + 0.5), [x, z] = lat(i, l); tyres.push([x, T.terrainH(x, z), z, R() * 6, 1]); T.addSolid(x, z, 0.44); } }
+      // --- chicanes artificielles sur les lignes droites rapides (mode Rallye uniquement : pas d'IA dans ce mode)
+      const chic = [];
+      if (rallyMode) { const nMax = Math.max(1, Math.round(T.len / 1300)), cand = [];
+        for (let i = 60; i < n - 60; i += 3) { if (!closed && (i < T.startI + 90 || i > T.finishI - 110)) continue; if (nearJump(T.S[i])) continue; // portions les plus droites (≈ 110 m)
+          let mk = 0; for (let k = -20; k <= 26; k++) { const j = T.idx(i + k); mk = Math.max(mk, Math.abs(T.K[j]), Math.abs(T.GR[j]) > 0.15 ? 1 : 0); } if (mk < 1 / 95) cand.push([mk, i]); }
+        cand.sort((a, b) => a[0] - b[0]); const sep = Math.min(600, T.len / (nMax + 1));
+        for (const [, i] of cand) { if (chic.length >= nMax) break; if (chic.some(c => { const d = Math.abs(T.S[c] - T.S[i]); return Math.min(d, closed ? T.len - d : d) < sep; })) continue; chic.push(i); }
+        chic.sort((a, b) => a - b);
+        const span = T.w * 0.56;
+        for (const i0 of chic) { const sA = R() < 0.5 ? 1 : -1;
+          for (const [dk, sd] of [[0, sA], [11, -sA]]) { const i = T.idx(i0 + dk); // une porte : du bord extérieur (hors route) jusqu'à 56 % de la largeur
+            const lOut = sd * (T.edge + 2.5), lIn = sd * (T.w / 2 - span), step = tar ? 0.86 : 1.22, cnt = Math.ceil(Math.abs(lOut - lIn) / step);
+            for (let k = 0; k <= cnt; k++) { const l = lIn + (lOut - lIn) * k / cnt, [x, z] = lat(i, l), y = gy(i, l);
+              if (tar) tyres.push([x, y, z, R() * 6, 1]); else { sq.push([x, y + 0.25, z, alongYaw(i) + Math.PI / 2, 1, 1, 1]); if (k % 2 === 0) sq.push([x, y + 0.75, z, alongYaw(i) + Math.PI / 2 + (R() - 0.5) * 0.1, 1, 1, 1]); }
+              T.addSolid(x, z, tar ? 0.44 : 0.62); }
+            // balise rouge et blanche au bout de la porte
+            const [bx, bz] = lat(i, lIn - sd * 0.2); const bal = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 1.2, 8), stdMat({ map: TEX.tires, emissive: '#200' })); bal.position.set(bx, gy(i, lIn) + 0.6, bz); grp.add(bal); }
+          // panneau d'annonce 120 m avant + note du copilote + quelques spectateurs
+          let pi = i0; while (pi > 0 && T.S[i0] - T.S[pi] < 120) pi--;
+          const first = sA > 0 ? 'gauche' : 'droite', second = sA > 0 ? 'droite' : 'gauche';
+          const arrow = sign('CHICANE', '#d01818', '#fff', 1.4, 1, (g, W, H) => { g.strokeStyle = '#fff'; g.lineWidth = 16; g.lineJoin = 'round'; g.beginPath(); const d = sA > 0 ? -1 : 1; g.moveTo(W / 2 - d * 70, H * 0.55); g.lineTo(W / 2 - d * 20, H * 0.55); g.lineTo(W / 2 + d * 20, H * 0.18); g.lineTo(W / 2 + d * 70, H * 0.18); g.stroke(); });
+          for (const sd of [-1, 1]) board(pi, sd * (T.edge + 2), arrow, 1.4, 1, 1.8);
+          T.notes.push({ i: T.idx(pi - 10), text: 'Chicane ' + first + '-' + second + ' !', sev: 0 });
+          const [b, h] = crowd(i0 + 5, sA, Math.round(14 * dens), 4); inst(new THREE.BoxGeometry(1, 1, 1), stdMat({ color: '#fff' }), b); inst(new THREE.SphereGeometry(1, 8, 6), stdMat({ color: '#d9a882' }), h); } }
+      T.chicanes = chic;
+      inst(tyreStack, stdMat({ color: '#fff', vertexColors: true, roughness: 0.85 }), tyres, true); // obstacles déjà posés un par un
+      if (sq.length) { const st = canvasTex(64, 32, (g, W, H) => { speckle(g, W, H, '#d9b75c', 400, 60, 1); g.fillStyle = 'rgba(90,60,20,.5)'; g.fillRect(0, 9, W, 2); g.fillRect(0, 22, W, 2); });
+        inst(new THREE.BoxGeometry(1.2, 0.5, 0.55), stdMat({ map: st, roughness: 1 }), sq, true); }
+      // --- gués (terre) : passage dans l'eau, ralentit et éclabousse
+      if (!tar && !sand) { const wet = T.wet = new Uint8Array(n), nG = Math.min(3, Math.max(1, Math.round(T.len / 1800))), got = [];
+        const cg = []; for (let i0 = 120; i0 < n - 200; i0 += 3) { const s = T.S[i0]; if (nearJump(s) || chic.some(c => Math.abs(T.S[c] - s) < 110)) continue; // gués : dans les creux les plus plats
+          let ok = true, mg = 0; for (let k = -5; k <= 12 && ok; k++) { const j = T.idx(i0 + k); if (Math.abs(T.K[j]) > 1 / 120) ok = false; mg = Math.max(mg, Math.abs(T.GR[j])); } if (ok && mg < 0.08) cg.push([mg - (T.Y[T.idx(i0 - 20)] + T.Y[T.idx(i0 + 25)] - 2 * T.Y[T.idx(i0 + 3)]) * 0.01, i0]); }
+        cg.sort((a, b) => a[0] - b[0]); for (const [, i0] of cg) { if (got.length >= nG) break; if (got.some(g => Math.abs(T.S[g] - T.S[i0]) < 600)) continue; got.push(i0); }
+        const wmat = new THREE.MeshStandardMaterial({ color: '#26343a', roughness: 0.3, metalness: 0, transparent: true, opacity: 0.9, envMapIntensity: 0.25, depthWrite: false, side: THREE.DoubleSide });
+        const stones = [];
+        for (const i0 of got) { const L = 7, half = T.edge + 3; for (let k = 0; k < L; k++) wet[T.idx(i0 + k)] = 1;
+          const pos = [], ind = []; for (let k = 0; k <= L; k++) { const i = T.idx(i0 + k), rx = -T.TZ[i], rz = T.TX[i], y = T.Y[i] + 0.09; pos.push(T.X[i] - rx * half, y, T.Z[i] - rz * half, T.X[i] + rx * half, y, T.Z[i] + rz * half); if (k < L) { const a = k * 2; ind.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); } }
+          const gw = new THREE.BufferGeometry(); gw.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); gw.setIndex(ind); gw.computeVertexNormals(); grp.add(new THREE.Mesh(gw, wmat));
+          for (let k = 0; k < 16; k++) { const i = T.idx(i0 + Math.floor(R() * L)), sd = R() < 0.5 ? -1 : 1, l = sd * (T.edge + 0.5 + R() * 2.5), [x, z] = lat(i, l); stones.push([x, T.terrainH(x, z) + 0.1, z, R() * 6, 0.3 + R() * 0.4, 0.2 + R() * 0.2, 0.3 + R() * 0.4]); }
+          T.notes.push({ i: T.idx(i0 - 35), text: 'Gué, attention !', sev: 0 });
+          const [b, h] = crowd(i0 + 3, R() < 0.5 ? 1 : -1, Math.round(16 * dens), 3); inst(new THREE.BoxGeometry(1, 1, 1), stdMat({ color: '#fff' }), b); inst(new THREE.SphereGeometry(1, 8, 6), stdMat({ color: '#d9a882' }), h); }
+        inst(new THREE.IcosahedronGeometry(1, 0), stdMat({ color: '#6d6a62', flatShading: true }), stones); }
+      inst(new THREE.BoxGeometry(1, 1, 1), stdMat({ color: '#666' }), postsB);
+      T.notes.sort((a, b) => a.i - b.i); }
     // panneau STOP après l'arrivée
     if (!closed) { const i = T.idx(T.finishI + 45), [x, z] = lat(i, T.w / 2 + 2), y = T.terrainH(x, z);
       const st = new THREE.Mesh(new THREE.PlaneGeometry(1.4, 1.4), stdMat({ map: canvasTex(64, 64, gg => { gg.fillStyle = '#d01818'; gg.fillRect(0, 0, 64, 64); gg.fillStyle = '#fff'; gg.font = 'bold 22px sans-serif'; gg.textAlign = 'center'; gg.textBaseline = 'middle'; gg.fillText('STOP', 32, 33); }), side: THREE.DoubleSide }));
@@ -716,8 +790,8 @@ function buildCarMesh(spec, color) {
 const { Car, carPair } = window.CarPhysics;
 const imported = {}; // modèles .glb importés par le joueur, par id de voiture
 function makeCarMesh(c) {
-  const root = window.CarModels.build(c.spec, c.color, { a: c.a, b: c.b, tw: c.P.tw, R: c.P.R });
   const imp = imported[c.spec.id];
+  const root = window.CarModels.build(c.spec, c.color, { a: c.a, b: c.b, tw: c.P.tw, R: c.P.R, lo: (!c.isPlayer && GX.preset <= 1) || GX.preset === 0, mat: GX.mat, noGlb: !!(imp && (c.isPlayer || state !== 'race')) });
   if (imp && (c.isPlayer || state !== 'race')) { root.userData.body.visible = false; for (const w of root.userData.wheels) w.piv.visible = false; const fi = window.CarModels.fitImported(imp.clone(true), c.P, c.spec); root.add(fi); if (fi.userData.hoodCam) root.userData.hoodCam = fi.userData.hoodCam; }
   return simplify(root);
 }
@@ -849,7 +923,11 @@ function initAudio() {
         d[i] = (Math.sin(ph) + 0.4 * Math.sin(2 * ph + 0.5) + 0.18 * Math.sin(3 * ph) + 0.35 * Math.sin(ph2)) * am * 0.38 + b1 * 0.18; }
       const sq = ctx.createBufferSource(); sq.buffer = sb; sq.loop = true; AU.sqSrc = sq;
       const hp = ctx.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.value = 350; const sqg = AU.sq = ctx.createGain(); sqg.gain.value = 0;
-      sq.connect(hp); hp.connect(sqg); sqg.connect(master); sq.start(); }
+      const lpq = AU.sqLP = ctx.createBiquadFilter(); lpq.type = 'lowpass'; lpq.frequency.value = 9000; sq.connect(hp); hp.connect(lpq); lpq.connect(sqg); // RALLYE-SON
+      const pn = ctx.createStereoPanner ? ctx.createStereoPanner() : null; AU.sqPan = pn; if (pn) { sqg.connect(pn); pn.connect(master); } else sqg.connect(master); sq.start();
+      const sq2 = AU.sq2Src = ctx.createBufferSource(); sq2.buffer = sb; sq2.loop = true; const hp2 = ctx.createBiquadFilter(); hp2.type = 'highpass'; hp2.frequency.value = 450; const g2 = AU.sq2 = ctx.createGain(); g2.gain.value = 0; sq2.connect(hp2); hp2.connect(g2); g2.connect(master); sq2.start(0, 0.7); }
+    { const kb = ctx.createBufferSource(); kb.buffer = nb; kb.loop = true; const kl = ctx.createBiquadFilter(); kl.type = 'lowpass'; kl.frequency.value = 160; kl.Q.value = 3; const kg = AU.kerb = ctx.createGain(); kg.gain.value = 0; kb.connect(kl); kl.connect(kg); kg.connect(master); kb.start(0, 0.3);
+      const wb = ctx.createBufferSource(); wb.buffer = nb; wb.loop = true; const wl = ctx.createBiquadFilter(); wl.type = 'bandpass'; wl.frequency.value = 900; wl.Q.value = 0.6; const wg2 = AU.wat = ctx.createGain(); wg2.gain.value = 0; wb.connect(wl); wl.connect(wg2); wg2.connect(master); wb.start(0, 0.55); }
     const ws = ctx.createBufferSource(); ws.buffer = nb; ws.loop = true; const lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 400;
     const wg = AU.wind = ctx.createGain(); wg.gain.value = 0; ws.connect(lp); lp.connect(wg); wg.connect(master); ws.start();
   } catch (e) { AU.ctx = null; }
@@ -857,15 +935,24 @@ function initAudio() {
 function audioUpdate(car, surfDirt, active) {
   if (!AU.ctx) return; const t = AU.ctx.currentTime;
   const dt = Math.min(0.1, t - (AU.lastT || t)); AU.lastT = t;
-  if (!active || !S.sound) { if (AU.engSnd) AU.engSnd.update(0, 0, dt, false, 1); AU.skid.gain.setTargetAtTime(0, t, 0.1); if (AU.sq) AU.sq.gain.setTargetAtTime(0, t, 0.08); AU.wind.gain.setTargetAtTime(0, t, 0.1); return; }
+  if (!active || !S.sound) { if (AU.engSnd) AU.engSnd.update(0, 0, dt, false, 1); AU.skid.gain.setTargetAtTime(0, t, 0.1); if (AU.sq) AU.sq.gain.setTargetAtTime(0, t, 0.08); for (const k of ['sq2', 'kerb', 'wat']) if (AU[k]) AU[k].gain.setTargetAtTime(0, t, 0.08); AU.wind.gain.setTargetAtTime(0, t, 0.1); return; }
   if (AU.engSnd) { const thrE = car.shiftT > 0 ? 0 : (car.gear === -1 ? car.inp.brk : car.inp.thr) * (car.tc && car.tcF != null ? car.tcF : 1); AU.engSnd.update(car.rpm, thrE, dt, true, 1); }
-  const sl = car.air ? 0 : clamp((Math.max(car.slipR, car.slipF) - 0.85) * 1.6, 0, 1) * clamp(car.speed / 6, 0, 1);
-  AU.skidF.frequency.setTargetAtTime(surfDirt ? 500 : 1400, t, 0.1);
-  AU.skid.gain.setTargetAtTime(sl * (surfDirt ? 0.08 : 0.05), t, 0.05);
-  if (AU.sq) { // crissement : commence près de la limite d'adhérence (avant la vraie glisse), plus aigu et plus fort quand ça glisse ; pas sur terre/herbe
-    const ss = car.air || surfDirt ? 0 : clamp((Math.max(car.slipR, car.slipF) - 0.72) * 1.5, 0, 1) * clamp((car.speed - 2) / 8, 0, 1);
-    AU.sq.gain.setTargetAtTime(Math.pow(ss, 1.3) * 0.26, t, ss > (AU.sqL || 0) ? 0.03 : 0.09); AU.sqL = ss;
-    AU.sqSrc.playbackRate.setTargetAtTime(0.82 + ss * 0.3 + clamp(car.speed / 60, 0, 1) * 0.08, t, 0.06); }
+  // RALLYE-SON : bruit des pneus calculé roue par roue
+  const tn = tyreNoise(car), view = camMode === 3 ? 0.55 : camMode === 2 ? 0.8 : camMode === 1 ? 0.75 : 1;
+  const att = tn.ton > (AU.sqL || 0) ? 0.025 : 0.11; AU.sqL = tn.ton;
+  if (AU.sq) { AU.sq.gain.setTargetAtTime(Math.min(0.32, Math.pow(tn.ton, 1.15) * 0.22 * view * (0.92 + Math.random() * 0.16)), t, att);
+    AU.sqSrc.playbackRate.setTargetAtTime(tn.rate, t, 0.05);
+    if (AU.sqLP) AU.sqLP.frequency.setTargetAtTime(camMode === 3 ? 2300 : camMode === 2 ? 4200 : 9000, t, 0.2);
+    if (AU.sqPan) AU.sqPan.pan.setTargetAtTime(tn.pan * (camMode === 3 ? 0.3 : 0.6), t, 0.08); }
+  // frottement / gravier : souffle filtré (terre : crépitement du gravier ; asphalte : râpe des roues bloquées)
+  AU.skidF.frequency.setTargetAtTime(surfDirt ? 380 + 520 * Math.min(1, tn.grit) : 1100 + 900 * Math.min(1, tn.lock), t, 0.08);
+  AU.skidF.Q.setTargetAtTime(surfDirt ? 0.8 : 1.6, t, 0.2);
+  AU.skid.gain.setTargetAtTime((surfDirt ? Math.min(1.2, tn.grit) * 0.1 + clamp(car.speed / 35, 0, 1) * 0.018 : Math.min(1, tn.lock) * 0.07 + Math.min(1, tn.ton) * 0.012) * view, t, 0.05);
+  // adversaire proche : son crissement atténué selon la distance
+  if (AU.sq2) { let best = 0, br = 1; for (const c of cars) { if (c === car || c.remote || !c.wheels) continue; const d = Math.hypot(c.p.x - camera.position.x, c.p.y - camera.position.y, c.p.z - camera.position.z); if (d > 70) continue; const o = tyreNoise(c), a = o.ton / (1 + (d / 14) ** 2); if (a > best) { best = a; br = o.rate; } }
+    AU.sq2.gain.setTargetAtTime(Math.min(0.3, best * 0.22), t, 0.06); AU.sq2Src.playbackRate.setTargetAtTime(br * 0.97, t, 0.08); }
+  if (AU.kerb) AU.kerb.gain.setTargetAtTime(tn.kerb * clamp(car.speed / 25, 0, 1) * 0.35 * view, t, 0.03);
+  if (AU.wat) AU.wat.gain.setTargetAtTime(tn.wet * clamp(car.speed / 18, 0, 1.3) * 0.35, t, 0.04);
   AU.wind.gain.setTargetAtTime(clamp(car.speed / 80, 0, 1) * 0.12 + (surfDirt ? clamp(car.speed / 30, 0, 1) * 0.06 : 0), t, 0.1);
 }
 function bang(v) { if (!AU.ctx || !S.sound) return; const c = AU.ctx, s = c.createBufferSource(); s.buffer = AU.noise; const g = c.createGain(), lp = c.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 600;
@@ -903,6 +990,35 @@ function updateFx(dt) {
   const g = fx.points.geometry; g.attributes.position.needsUpdate = true; g.attributes.size.needsUpdate = true; g.attributes.alpha.needsUpdate = true;
   if (fx.skDirty) { fx.skMesh.geometry.attributes.position.needsUpdate = true; fx.skDirty = false; }
 }
+// RALLYE-PLUS : gerbes d'eau dans les gués (petit système de particules à part, couleur eau)
+function splashFx(x, y, z, vx, vz, k) { const W = fx.wat; if (!W) return; for (let n = 0; n < k; n++) { const i = W.i; W.i = (W.i + 1) % W.N;
+  W.pos[i * 3] = x + (Math.random() - 0.5) * 0.4; W.pos[i * 3 + 1] = y; W.pos[i * 3 + 2] = z + (Math.random() - 0.5) * 0.4;
+  W.vel[i * 3] = vx * 0.5 + (Math.random() - 0.5) * 4; W.vel[i * 3 + 1] = 2 + Math.random() * 3.5; W.vel[i * 3 + 2] = vz * 0.5 + (Math.random() - 0.5) * 4; W.life[i] = W.max[i] = 0.6 + Math.random() * 0.5; W.size[i] = 0.45 + Math.random() * 0.5; } }
+function updateSplash(dt) { const W = fx.wat; if (!W) return; for (let i = 0; i < W.N; i++) { if (W.life[i] <= 0) { W.alpha[i] = 0; continue; } W.life[i] -= dt;
+  W.vel[i * 3 + 1] -= 9.8 * dt; W.pos[i * 3] += W.vel[i * 3] * dt; W.pos[i * 3 + 1] += W.vel[i * 3 + 1] * dt; W.pos[i * 3 + 2] += W.vel[i * 3 + 2] * dt; W.size[i] += dt * 1.2; W.alpha[i] = Math.max(0, W.life[i] / W.max[i]) * 0.7; }
+  const g = W.pts.geometry; g.attributes.position.needsUpdate = true; g.attributes.size.needsUpdate = true; g.attributes.alpha.needsUpdate = true; }
+function buildSplash(scene) { if (!track || !track.wet) { fx.wat = null; return; } const N = [120, 300, 600][GX.fx], W = fx.wat = { N, i: 0, pos: new Float32Array(N * 3), vel: new Float32Array(N * 3), life: new Float32Array(N), max: new Float32Array(N), size: new Float32Array(N), alpha: new Float32Array(N) };
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(W.pos, 3)); g.setAttribute('size', new THREE.BufferAttribute(W.size, 1)); g.setAttribute('alpha', new THREE.BufferAttribute(W.alpha, 1));
+  const m = fx.smokeMat.clone(); m.uniforms.color = { value: new THREE.Color('#dfe9ee') }; m.uniforms.scale = fx.smokeMat.uniforms.scale; W.pts = new THREE.Points(g, m); W.pts.frustumCulled = false; scene.add(W.pts); }
+// RALLYE-SON : intensité du bruit des pneus pour une voiture. Pour chaque roue au sol : glissement normalisé (1 = pic d'adhérence),
+// charge (une roue chargée crie plus fort et plus grave), vitesse de glisse (m/s), type de glisse (virage / bloquée / patinage), surface.
+function tyreNoise(car) { const o = car._tn || (car._tn = { ton: 0, lock: 0, grit: 0, kerb: 0, wet: 0, pan: 0, rate: 1 });
+  o.ton = o.lock = o.grit = o.kerb = o.wet = 0; o.pan = 0; o.rate = 1; if (car.air || !car.wheels) return o;
+  let L = 0, Rr = 0, ldm = 0, eS = 0, lk = 0, sp = 0, nW = 0;
+  for (const wh of car.wheels) { if (!wh.contact) continue; const g = wh.g || {}, sf = g.surf || {}; nW++;
+    const ld = clamp(wh.Fz / (wh.Fzs || 3000), 0, 2.6), vs = wh.slipV || 0, e = clamp((wh.s - 0.68) / 0.55, 0, 1.8), vf = clamp(Math.sqrt(vs / 3.5), 0, 1.5);
+    const a = e * Math.pow(ld, 0.7) * vf;
+    if (g.water) { o.wet += clamp(car.speed / 10, 0, 1) * 0.25; continue; }
+    if (sf === SURF_KERB) o.kerb = 1;
+    if (wh.dirt) { o.grit += a * 0.5 + (e > 0 ? 0.05 : 0); continue; }
+    const lock = wh.kappa < -0.35 && Math.abs(wh.omega * car.P.R) < Math.abs(wh.vlong) * 0.5, spin = wh.kappa > 0.3;
+    const w = sf === SURF_KERB ? 0.4 : (sf.name === 'béton' || map && map.surface === 'concrete') ? 0.85 : 1;
+    o.ton += a * w * (lock ? 0.75 : spin ? 0.9 : 1); if (lock) lk += a; if (spin) sp += a;
+    if (wh.left) L += a; else Rr += a; ldm = Math.max(ldm, ld); eS = Math.max(eS, e); }
+  o.lock = lk; o.pan = (L + Rr) > 0.05 ? (Rr - L) / (L + Rr) : 0; o.ton = clamp(o.ton / 1.6, 0, 1.6);
+  // hauteur : monte avec la glisse et la vitesse, descend quand la roue est bloquée ou très chargée
+  o.rate = clamp(0.8 + Math.min(eS, 1.2) * 0.18 + clamp(car.speed / 60, 0, 1) * 0.08 - (lk > sp && lk > 0.1 ? 0.16 : 0) - (sp > 0.1 ? 0.05 : 0) - Math.max(0, ldm - 1) * 0.07, 0.62, 1.25);
+  return o; }
 function addSkid(w, x, y, z, rx, rz) {
   if (w.lx === undefined || (x - w.lx) ** 2 + (z - w.lz) ** 2 > 9) { w.lx = x; w.ly = y; w.lz = z; return; }
   if ((x - w.lx) ** 2 + (z - w.lz) ** 2 < 0.25) return;
@@ -977,7 +1093,7 @@ function startRace() {
   scene.add(sun); scene.add(sun.target);
   world = simplify(buildWorld(map, track)); scene.add(world);
   camera.far = fogF + 300; camera.updateProjectionMatrix(); lagS.t = 0; lagS.low = 0;
-  buildFx(scene, SURF[map.surface].dirt);
+  buildFx(scene, SURF[map.surface].dirt); buildSplash(scene);
   // voitures
   cars = []; let nAI = NETH.active ? 0 : mode.id === 'course' ? 5 : mode.id === 'touge' ? 1 : 0;
   if (window.ECOH && !NETH.active) nAI = ECOH.nAI(mode, nAI); // course classée contre l'IA
@@ -1044,6 +1160,8 @@ const env = { solids(x, z) { return track.solidAt(x, z); }, ground(h, x, z) {
   g.wallD = T.wallD; if (!T.closed && (i === 0 || i === T.n - 1)) g.wallD = Math.min(g.wallD, Math.abs(h.lat) + 0.01); // pas de mur aux extrémités : on gère plus bas
   let sf = ab <= T.w / 2 + 0.4 ? SURF[map.surface] : ab <= T.edge ? (map.scenery === 'circuit' ? SURF_RUNOFF : SURF[map.surface]) : SURF_GRASS;
   if (map.scenery === 'circuit' && ab > T.w / 2 - 0.1 && ab < T.w / 2 + 1.3 && Math.abs(T.K[i]) > 1 / 260) { sf = SURF_KERB; g.y += 0.035; } // vibreurs : bosse et adhérence réduite
+  if (T.wet && T.wet[i] && ab < T.edge + 2) sf = T.wetSurf || (T.wetSurf = Object.assign({}, SURF[map.surface], { mu: SURF[map.surface].mu * 0.8, roll: 0.15, water: 1 })); // RALLYE-PLUS : gué
+  g.water = sf.water ? 1 : 0;
   g.surf = sf; g.mu = sf.mu; g.slide = sf.slide; g.vs = sf.vs; g.pa = sf.pa; g.pk = sf.pk; g.roll = sf.roll; g.dirt = sf.dirt;
   return g;
 } };
@@ -1056,6 +1174,7 @@ function physicsStep(dt) {
     if (!going) { c.inp.brk = 1; c.inp.hb = 1; if (c.isPlayer) c.inp.thr = (keys.ArrowUp || keys.KeyW || touch.up) ? 1 : 0; else c.inp.thr = 0; }
     c.step(dt, env, { assist: c.isPlayer ? S.assist : 0.5, analog: c.isPlayer && padActive, drift: mode.id === 'drift' });
     if (!going) { c.v.x *= 0.5; c.v.z *= 0.5; }
+    if (T.wet) { let nw = 0; for (const wh of c.wheels) if (wh.contact && wh.g && wh.g.water) nw++; if (nw) { const sp = Math.hypot(c.v.x, c.v.z), k = Math.min(0.5, 0.045 * sp * nw / 4 * dt); c.v.x *= 1 - k; c.v.z *= 1 - k; if (c.isPlayer && sp > 8 && !c._wetHit) { c._wetHit = 1; camShake = Math.min(0.1, sp / 250); bang(sp * 0.4); } } else c._wetHit = 0; } // RALLYE-PLUS : gué
     T.locate(c);
     c.gy = c.gy || 0; c.surfDirt = c.wheels[2].dirt;
     if (c.isPlayer && c.hitV > 2.5) { bang(c.hitV); camShake = Math.min(0.12, c.hitV / 120); if (sess.combo > 0) { sess.combo = 0; sess.mult = 1; flash('Combo perdu', 900); } }
@@ -1202,11 +1321,12 @@ function updateVisuals(dt) {
         if (sl > 1.05 && c.speed > 2) { addSkid(c.wheelsFx[k], wx, gy + 0.03, wz, -co, s);
           if (c.speed > 5 && Math.random() < fx.k * (dirt ? 0.35 : 0.5) * Math.min(1, (sl - 1.1) * 1.2) * (wh.front ? 0.4 : 1)) emitSmoke(wx, gy + 0.3, wz, c.vx * 0.3, c.vz * 0.3, dirt ? 1.3 : 1.0, dirt ? 1.5 : 1.9, dirt ? 0.42 : 0.4); }
         else c.wheelsFx[k].lx = undefined;
+        if (wh.g && wh.g.water && c.speed > 3 && Math.random() < 0.5 + fx.k * 0.5) splashFx(wx, gy + 0.1, wz, c.vx, c.vz, Math.min(6, 2 + (c.speed / 6) | 0));
         if (dirt && !wh.front && c.speed > 6 && Math.random() < fx.k * 0.3 * Math.min(1, c.speed / 25)) emitSmoke(wx, gy + 0.25, wz, c.vx * 0.15, c.vz * 0.15, 1.2, 1.6, 0.32);
       }
     }
   }
-  updateFx(dt);
+  updateFx(dt); updateSplash(dt);
   // caméra
   const p = player, s = Math.sin(p.yaw), co = Math.cos(p.yaw);
   const vel = Math.hypot(p.vx, p.vz);
@@ -1392,6 +1512,7 @@ function carPerf(spec) {
 // chaque mode n'accepte que sa catégorie de voitures (le contre-la-montre accepte tout)
 const MODE_CATS = { course: ['street'], drift: ['drift'], touge: ['touge'], rallye: ['rally'] };
 function allowedCats() { return MODE_CATS[selMode.id] || CATS.map(c => c.id); }
+addEventListener('carmodel', e => { if (state !== 'race' && selCar && e.detail === selCar.id) renderCars(); }); // modèle 3D détaillé arrivé : on rafraîchit le garage
 function renderCars() {
   $('cMode2').textContent = selMode.name; $('cMap').textContent = selMap.name;
   $('catTabs').innerHTML = CATS.filter(c => allowedCats().includes(c.id)).map(c => `<button data-c="${c.id}" class="${c.id === curCat ? 'sel' : ''}">${c.name}</button>`).join('');
@@ -1399,6 +1520,7 @@ function renderCars() {
   const sp = selCar, pf = carPerf(sp), list = CARS.filter(c => c.cat === curCat), k = list.indexOf(sp);
   $('carName').textContent = sp.name; $('carSub').textContent = `${k + 1} / ${list.length} · ${{ RWD: 'Propulsion', FWD: 'Traction', AWD: '4 roues motrices' }[sp.drive]}`;
   $('carDesc').textContent = sp.desc;
+  if ($('carCredit')) $('carCredit').textContent = window.CarModels.credit ? window.CarModels.credit(sp.id) : '';
   const rows = [['Puissance', sp.hp / 650, sp.hp + ' ch'], ['Poids', 1 - (sp.kg - 900) / 900, sp.kg + ' kg'], ['0 à 100 km/h', 1 - (pf.t100 - 2.5) / 6, pf.t100.toFixed(1) + ' s'], ['Vitesse max', (pf.vmax - 180) / 170, Math.round(pf.vmax) + ' km/h'], ['Adhérence', (sp.grip - 0.9) / 0.27, Math.round(sp.grip * 100)], ['Sur terre', (sp.dirt - 0.65) / 0.35, Math.round(sp.dirt * 100)]];
   $('carStats').innerHTML = rows.map(([l, v, t]) => `<span>${l}</span><span class="bar"><i style="width:${clamp(v, 0.04, 1) * 100}%"></i></span><span>${t}</span>`).join('');
   $('swatches').innerHTML = COLORS.map(c => `<button style="background:${c}" data-c="${c}" class="${c === selColor ? 'sel' : ''}" aria-label="Couleur ${c}"></button>`).join('');

@@ -470,7 +470,7 @@ function attachAura(c, id) {
   const box = new THREE.Box3().setFromObject(mesh); mesh.position.copy(pos); mesh.quaternion.copy(q); mesh.updateMatrixWorld(true);
   const col = new THREE.Color(A.col), u = { th: { value: 0.05 }, col: { value: col.clone() }, k: { value: 0.6 } };
   const mat = new THREE.ShaderMaterial({ uniforms: u, vertexShader: auraVS, fragmentShader: auraFS, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.BackSide });
-  const shells = [], body = mesh.userData.body || mesh;
+  const shells = [], body = (mesh.userData.glb && mesh.userData.glb.visible) ? mesh.userData.glb : (mesh.userData.body || mesh);
   const parts = []; body.traverse(o => { if (o.isMesh && !o.userData.aura && o.geometry && o.geometry.attributes.normal && o.visible && o.geometry.attributes.position.count > 20) parts.push(o); });
   for (const o of parts) { const s = new THREE.Mesh(o.geometry, mat); s.renderOrder = 5; s.frustumCulled = false; s.userData.aura = 1; o.add(s); shells.push(s); }
   // néon au sol
