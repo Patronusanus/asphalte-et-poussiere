@@ -448,8 +448,10 @@ function buildWorld(map, T) {
     for (let tries = 0; items.length < count && tries < count * 40; tries++) {
       const a = RF() * TAU, r = r0 + RF() * (r1 - r0) + (tries > count * 20 ? 300 : 0), x = ctrX + Math.cos(a) * r, z = ctrZ + Math.sin(a) * r, s = sMin + RF() * (sMax - sMin);
       if (!farClear(x, z, s * rad + 150)) continue;
-      const sy = opts.yScale ? s * (opts.yScale[0] + RF() * (opts.yScale[1] - opts.yScale[0])) : s;
-      items.push([x, T.terrainH(x, z) - 2, z, RF() * TAU, s, sy, s]); }
+      let sy = opts.yScale ? s * (opts.yScale[0] + RF() * (opts.yScale[1] - opts.yScale[0])) : s, sx = s;
+      { let D = 1e9; for (let i = 0; i < n; i += 3) { const d = (x - T.X[i]) ** 2 + (z - T.Z[i]) ** 2; if (d < D) D = d; } D = Math.sqrt(D); // MONT-LOIN : jamais une pente géante devant la route
+        const need = sx * rad + 3 * sy + 120; if (D < need) { const f = (D - 120) / (sx * rad + 3 * sy); if (f < 0.3) continue; sx *= f; sy *= f; } }
+      items.push([x, T.terrainH(x, z) - 2, z, RF() * TAU, sx, sy, sx]); }
     const im = inst(geo, mat, items); if (im) { im.castShadow = false; } return items;
   }
   function scatter(geo, mat, count, minOff, maxOff, sMin, sMax, opts = {}) {
