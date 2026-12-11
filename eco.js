@@ -19,15 +19,19 @@ const WELCOME = 300, EARN_MAX = 250, EARN_GAP = 40000, DAY_MAX = 4000;
 const FREE = new Set();
 for (const cat of new Set(CARS.map(c => c.cat))) CARS.filter(c => c.cat === cat).sort((a, b) => a.hp - b.hp).slice(0, 2).forEach(c => FREE.add(c.id));
 const carPrice = c => FREE.has(c.id) ? 0 : Math.round((300 + c.hp / c.kg * 6000) / 50) * 50;
+// b = bonus de l'aura en % : acc (couple moteur), vit (vitesse de pointe, via la traînée), grip (adhérence), frein (force de freinage)
 const AURAS = [
-  { id: 'eclair', name: 'Éclair bleu', col: '#38b6ff', price: 600, d: 'Un halo électrique qui s’allume quand tu prends de la vitesse.' },
-  { id: 'braise', name: 'Braise', col: '#ff4a1f', price: 600, d: 'La caisse rougeoie comme un moteur chauffé à blanc.' },
-  { id: 'spectre', name: 'Spectre blanc', col: '#e6f3ff', price: 900, d: 'Une silhouette fantôme qui laisse des traînées pâles dans la nuit.' },
-  { id: 'neon', name: 'Néon violet', col: '#b45cff', price: 900, d: 'Néon sous caisse et contour violet, parfait en ville.' },
-  { id: 'jade', name: 'Dragon de jade', col: '#2bff9a', price: 1200, d: 'Une aura verte qui s’embrase dans les épingles.' },
-  { id: 'or', name: 'Roi de la descente', col: '#ffcc33', price: 2000, d: 'Aura dorée et étincelles : on sait qui mène.', spark: 1 },
-  { id: 'prisme', name: 'Prisme', col: '#ff3bd4', price: 3000, d: 'Toutes les couleurs à la fois, qui tournent en continu.', spark: 1, rainbow: 1 }
+  { id: 'eclair', name: 'Éclair bleu', col: '#38b6ff', price: 600, d: 'Un halo électrique qui s’allume quand tu prends de la vitesse.', b: { vit: 4 } },
+  { id: 'braise', name: 'Braise', col: '#ff4a1f', price: 600, d: 'La caisse rougeoie comme un moteur chauffé à blanc.', b: { acc: 4 } },
+  { id: 'spectre', name: 'Spectre blanc', col: '#e6f3ff', price: 900, d: 'Une silhouette fantôme qui laisse des traînées pâles dans la nuit.', b: { frein: 12 } },
+  { id: 'neon', name: 'Néon violet', col: '#b45cff', price: 900, d: 'Néon sous caisse et contour violet, parfait en ville.', b: { grip: 4 } },
+  { id: 'jade', name: 'Dragon de jade', col: '#2bff9a', price: 1200, d: 'Une aura verte qui s’embrase dans les épingles.', b: { grip: 4, frein: 8 } },
+  { id: 'or', name: 'Roi de la descente', col: '#ffcc33', price: 2000, d: 'Aura dorée et étincelles : on sait qui mène.', spark: 1, b: { acc: 5, grip: 5 } },
+  { id: 'prisme', name: 'Prisme', col: '#ff3bd4', price: 3000, d: 'Toutes les couleurs à la fois, qui tournent en continu.', spark: 1, rainbow: 1, b: { acc: 5, vit: 4, grip: 5, frein: 8 } }
 ];
+const BN = { acc: 'Accélération', vit: 'Vitesse max', grip: 'Grip', frein: 'Freinage' };
+const RANKED_K = 1; // bonus en classé (Lucas, 2026-12-11 : pleins partout)
+const bonusTxt = (b, k = 1) => Object.entries(b).map(([n, v]) => `${BN[n]} +${+(v * k).toFixed(1)} %`);
 const GRIP = [{ id: 'grip_1', price: 700, pct: 3 }, { id: 'grip_2', price: 1500, pct: 6 }, { id: 'grip_3', price: 3000, pct: 9 }];
 const PACKS = [{ n: 500, e: '0,99 €' }, { n: 1200, e: '1,99 €', b: '+20 %' }, { n: 2600, e: '3,99 €', b: '+30 %' }, { n: 6000, e: '7,99 €', b: '+50 %' }];
 function priceOf(item) {
@@ -89,11 +93,11 @@ body.mmRoom #sNet .ncode,body.mmRoom #nHostSet,body.mmRoom #nStart{display:none!
 #oShop .bal{font:800 italic 30px "Barlow Condensed",sans-serif}
 .sgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:10px}
 .sitem{background:#202227;border:1px solid var(--line);border-radius:8px;padding:12px;display:grid;gap:6px;align-content:start;position:relative}
-.sitem h3{font-size:24px}.sitem p{margin:0;color:var(--mute);font-size:13px}.sitem .chips{display:flex;gap:4px;flex-wrap:wrap}
+.sitem h3{font-size:24px}.sitem p{margin:0;color:var(--mute);font-size:13px}.sitem .chips{display:flex;gap:4px;flex-wrap:wrap;grid-column:auto;margin:0}
 .sitem .chip{font-size:12px;background:#2c2f36;border-radius:4px;padding:1px 6px;color:var(--mute)}
 .sitem .own{color:#7fe0a8;font-weight:600;font-size:14px}.sitem button.buy{background:#ffcc33;color:#241400;border:0;font-weight:700}
 .sitem button.buy.conf{background:#e8322b;color:#fff}.sitem button[disabled]{opacity:.5;cursor:default}
-.sitem.eq{outline:2px solid #ffcc33}
+.sitem.eq{outline:2px solid #ffcc33}.sitem .chip.bn{background:#1f3a2a;color:#8ff0b4;font-weight:600}
 .aprev{height:86px;border-radius:6px;background:#0c0d10;position:relative;overflow:hidden}
 .aprev i{position:absolute;left:50%;top:56%;width:96px;height:30px;margin:-15px 0 0 -48px;border-radius:14px 22px 6px 6px;background:#1b1c20;box-shadow:0 0 14px 4px var(--ac),0 0 40px 8px var(--ac),inset 0 0 8px var(--ac);animation:scPulse 1.6s ease-in-out infinite}
 .aprev b{position:absolute;left:8%;right:8%;bottom:10px;height:8px;border-radius:50%;background:var(--ac);filter:blur(6px);opacity:.8}
@@ -201,7 +205,7 @@ home.innerHTML = `<div class="side">
   <div class="big2">
     <button class="hb" id="hSolo" style="--acc:#e8322b">${ICON.solo}<h3>SOLO</h3><p>Tous les modes contre l’IA ou le chrono. Gagne des speedcoins.</p></button>
     <button class="hb" id="hMulti" style="--acc:#2f9fe0">${ICON.multi}<h3>MULTIJOUEUR</h3><p>Classé ou non classé, tous les modes en ligne. Monte en grade.</p></button>
-    <button class="hb shop" id="hShop">${ICON.shop}<h3>BOUTIQUE</h3><p>Voitures plus performantes, auras et boost de grip.</p></button>
+    <button class="hb shop" id="hShop">${ICON.shop}<h3>BOUTIQUE</h3><p>Voitures plus performantes et auras qui boostent ta conduite.</p></button>
   </div>
   <div class="spacer"></div>
   <div class="row"><button id="hOpts">Options</button><button id="hKeys">Commandes</button></div>
@@ -400,7 +404,7 @@ new MutationObserver(() => { if ($('sCar').classList.contains('on')) { const car
 // ======================= Boutique =======================
 const ov = document.createElement('div'); ov.className = 'over'; ov.id = 'oShop';
 ov.innerHTML = `<div class="box"><div class="shead"><h2>Boutique</h2><span class="bal" id="shBal"></span><button class="go" id="shClose">Fermer</button></div>
-<div class="tabs" id="shTabs"><button data-t="cars" class="sel">Voitures</button><button data-t="auras">Auras</button><button data-t="perf">Boost de grip</button><button data-t="coins">Speedcoins</button></div>
+<div class="tabs" id="shTabs"><button data-t="cars" class="sel">Voitures</button><button data-t="auras">Auras</button><button data-t="coins">Speedcoins</button></div>
 <div id="shBody"></div></div>`;
 document.body.appendChild(ov);
 let shTab = 'cars';
@@ -421,8 +425,8 @@ function renderShop() {
       return `<div class="sitem"><span class="chip" style="justify-self:start">${CATN[c.cat] || c.cat}</span><h3>${esc(c.name)}</h3><div class="chips"><span class="chip">${c.hp} ch</span><span class="chip">${c.kg} kg</span><span class="chip">0-100 ${pf.t100.toFixed(1)} s</span><span class="chip">${Math.round(pf.vmax)} km/h</span></div>
       ${owns(it) ? `<span class="own">${p ? 'Débloquée' : 'Offerte'}</span>` : buyBtn(it, p)}</div>`; }).join('') + '</div>';
   } else if (shTab === 'auras') {
-    h = `<p class="tag" style="font-size:14px">Une aura entoure ta voiture en course et s’intensifie avec la vitesse et la glisse. Les autres pilotes la voient en ligne.</p><div class="sgrid">` + AURAS.map(a => { const it = 'aura_' + a.id, o = owns(it), eq = eqA === a.id;
-      return `<div class="sitem ${eq ? 'eq' : ''}"><div class="aprev ${a.rainbow ? 'rb' : ''}" style="--ac:${a.col}"><s></s><s></s><b></b><i></i></div><h3>${esc(a.name)}</h3><p>${esc(a.d)}</p>
+    h = `<p class="tag" style="font-size:14px">Une aura entoure ta voiture en course et lui donne un vrai avantage (accélération, vitesse max, grip ou freinage) sur toutes tes voitures. Une seule aura équipée à la fois. Les autres pilotes voient ton aura en ligne.</p><div class="sgrid">` + AURAS.map(a => { const it = 'aura_' + a.id, o = owns(it), eq = eqA === a.id;
+      return `<div class="sitem ${eq ? 'eq' : ''}"><div class="aprev ${a.rainbow ? 'rb' : ''}" style="--ac:${a.col}"><s></s><s></s><b></b><i></i></div><h3>${esc(a.name)}</h3><div class="chips">${bonusTxt(a.b).map(t => `<span class="chip bn">${t}</span>`).join('')}</div><p>${esc(a.d)}</p>
       ${o ? `<button data-eq="${a.id}">${eq ? 'Retirer' : 'Équiper'}</button>` : buyBtn(it, a.price)}</div>`; }).join('') + '</div>';
   } else if (shTab === 'perf') {
     const lvl = gripLvl();
@@ -535,6 +539,19 @@ let lastF = performance.now();
 function loop(now) { const dt = Math.min(0.05, (now - lastF) / 1000); lastF = now; if (AV.list.length && (G.state === 'race' || G.state === 'done')) try { auraFrame(dt); } catch (e) { console.warn(e); AV.list.length = 0; } requestAnimationFrame(loop); }
 requestAnimationFrame(loop);
 
+// ======================= Bonus des auras =======================
+// Appliqué à la voiture du joueur uniquement (chacun simule sa propre voiture, donc ça marche aussi en ligne).
+function auraBonus(c, A, ranked) {
+  if (!A || !A.b || c.auraB) return; const k = ranked ? RANKED_K : 1, b = A.b, f = n => 1 + (b[n] || 0) * k / 100;
+  c.auraB = { id: A.id, k };
+  if (b.grip) c.TMU *= f('grip');
+  if (b.frein) c.Tbmax *= f('frein');
+  if (b.vit) { const v = f('vit'); c.P.CdA /= v * v * v; if (c.vmax) c.vmax *= v; } // P = traînée × v³ : v +x % ⇔ traînée / (1+x)³
+  if (b.acc) { const e = c.engineTorque, m = f('acc'); c.engineTorque = function (rpm, thr) { const t = e.call(this, rpm, thr); return t > 0 ? t * m : t; }; }
+  if (ranked && k !== 1) toastAura(A, k);
+}
+function toastAura(A, k) { try { toast(`${esc(A.name)} : bonus ×${k} en classé (${bonusTxt(A.b, k).join(', ')})`); } catch (e) {} }
+
 // ======================= Points d'accroche (appelés par game.js / net.js) =======================
 const RS = { id: 0, paid: 0, ranked: false, ai: false, n: 0, rec: null };
 window.ECOH = {
@@ -546,10 +563,9 @@ window.ECOH = {
     RS.best = ls.get('best_' + mode.id + '_' + map.id, null);
     // IA plus féroce selon ton rang (classé contre l'IA)
     if (RS.ai) { const t = tierOf(R.rp); for (const c of cars) if (!c.isPlayer && !c.remote) c.aiSkill = 0.92 + t.k * 0.022 + Math.random() * 0.02; }
-    // boost de grip
-    const lvl = gripLvl(); if (lvl && ls.get('gripOn', 1)) player.TMU *= 1 + GRIP[lvl - 1].pct / 100;
-    // auras : la tienne et celles des autres pilotes en ligne
-    const mine = ls.get('aura', ''); if (mine && owns('aura_' + mine)) try { attachAura(player, mine); } catch (e) { console.warn(e); }
+    // auras : la tienne (avec son bonus) et celles des autres pilotes en ligne
+    const mine = ls.get('aura', ''); if (mine && owns('aura_' + mine)) { try { attachAura(player, mine); } catch (e) { console.warn(e); } auraBonus(player, AURAS.find(a => a.id === mine), RS.ranked); }
+    else { const lvl = gripLvl(); if (lvl && ls.get('gripOn', 1)) player.TMU *= 1 + GRIP[lvl - 1].pct / 100; } // ancien boost de grip (plus vendu) : seulement sans aura
     if (N.peers) for (const c of cars) if (c.remote) { const p = N.peers.find(x => x.peer === c.netPeer), a = p && p.presence && p.presence.p && p.presence.p.a; if (typeof a === 'string' && AURAS.some(x => x.id === a)) try { attachAura(c, a); } catch (e) {} }
   },
   info() { const a = ls.get('aura', ''); return { r: R.rp | 0, a: a && owns('aura_' + a) ? a : '' }; },

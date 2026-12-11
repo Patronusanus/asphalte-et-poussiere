@@ -285,7 +285,7 @@ class Track {
   }
   terrainH(x, z) {
     const q = this.nearest(x, z, 5), sc = this.map.scenery;
-    const inner = this.edge + (this.map.wall === 'none' ? 1.2 : 2.5), bw = sc === 'mountain' ? 40 : 55;
+    const inner = this.edge + (this.flatW || 20), bw = sc === 'mountain' ? 40 : 55; /*route-au-sol*/
     let base = this.plane[0] + this.plane[1] * x + this.plane[2] * z;
     const amp = sc === 'mountain' ? 14 : sc === 'forest' ? 7 : sc === 'desert' ? 5 : sc === 'city' || sc === 'industrial' ? 0 : 3;
     base += (fbm(x / 90, z / 90) - 0.5) * 2 * amp;
@@ -293,8 +293,10 @@ class Track {
     if (sc === 'mountain') base += sstep(60, 300, q.d) * 30 * fbm(x / 140 + 3, z / 140);
     if (sc === 'industrial') base -= sstep(this.edge + 78, this.edge + 84, q.i < 0 ? 999 : q.d) * 7; // quai : au-delà, la mer
     if (q.i < 0) return base;
-    const drop = this.map.wall === 'none' ? 0.45 : 1.2; // bas-côté : léger fossé sur les routes ouvertes
-    if (q.d <= inner) return this.Y[q.i] - drop;
+    const drop = 0.1; // terrain au ras de la route (l'accotement fait le raccord)
+    let sag = 0; for (let o = -4; o <= 4; o += 4) { const kc = this.idx(q.i + o), ka = this.idx(kc - 6), kb = this.idx(kc + 6); sag = Math.max(sag, (this.Y[ka] + this.Y[kb]) / 2 - this.Y[kc]); } sag *= 1.2; // creux (réceptions de saut) : la corde du maillage passerait au-dessus
+    if (q.d <= this.edge - 0.5) return this.Y[q.i] - 0.3 - sag; // sous la chaussée : marge
+    if (q.d <= inner) return this.Y[q.i] - drop - sag;
     let h = lerp(this.Y[q.i] - drop, base, sstep(inner, inner + bw, q.d));
     if (this.lakes) for (const L of this.lakes) { const d = Math.hypot(x - L.x, z - L.z); if (d < L.r * 1.25) h = lerp(L.y - 2.5, h, sstep(L.r * 0.8, L.r * 1.25, d)); }
     return h;
@@ -343,11 +345,18 @@ function buildWorld(map, T) {
   const w2 = T.w / 2, sc = map.scenery;
   const roadKind = map.surface === 'asphalt' ? 'asphalt' : map.surface;
   const rt = roadTex(roadKind, sc === 'mountain' || sc === 'city');
-  ribbon(w2, -w2, 0, 0, stdMat({ map: rt, roughness: roadKind === 'asphalt' ? 0.82 : 1 }), 1, 20);
+  const pOff = (m, u) => { m.polygonOffset = true; m.polygonOffsetFactor = -1; m.polygonOffsetUnits = u; return m; };
+  ribbon(w2, -w2, 0, 0, pOff(stdMat({ map: rt, roughness: roadKind === 'asphalt' ? 0.82 : 1 }), -4), 1, 20);
   const runCol = { circuit: '#4f7d32', city: '#6b6d72', industrial: '#6f7176', mountain: '#6a6254', forest: '#5a4a32', desert: '#b06a3a' }[sc];
-  if (map.runoff > 0.2) { const rm = stdMat({ color: runCol }); ribbon(-w2, -T.edge, -0.03, -0.05, rm, 1, 10); ribbon(T.edge, w2, -0.05, -0.03, rm, 1, 10); }
+  if (map.runoff > 0.2) { const rm = pOff(stdMat({ color: runCol }), -3); ribbon(-w2, -T.edge, -0.03, -0.05, rm, 1, 10); ribbon(T.edge, w2, -0.05, -0.03, rm, 1, 10); }
   // bords de dalle
-  const slab = stdMat({ color: runCol }); const sk = map.wall === 'none' ? -0.9 : -2.2; ribbon(-T.edge, -T.edge - 0.2, -0.05, sk, slab, 1, 10); ribbon(T.edge + 0.2, T.edge, sk, -0.05, slab, 1, 10);
+  // accotement couleur du sol : la route est au niveau du terrain (plus de dalle surélevée)
+  const vg = pOff(new THREE.MeshLambertMaterial({ vertexColors: true }), -2), vgc = new THREE.Color(th.ground), vgr = new THREE.Color(sc === 'desert' ? '#8a4a28' : '#77736b');
+  for (const vm of [ribbon(-T.edge, -T.edge - 3, -0.03, -0.26, vg, 1, 10), ribbon(T.edge + 3, T.edge, -0.26, -0.03, vg, 1, 10)]) { // mêmes teintes que le terrain
+    const pa = vm.geometry.attributes.position, ca = new Float32Array(pa.count * 3), cc = new THREE.Color();
+    for (let k = 0; k < pa.count; k++) { const x = pa.getX(k), z = pa.getZ(k); cc.copy(vgc).multiplyScalar(0.8 + fbm(x / 40, z / 40) * 0.4); if (sc === 'mountain' || sc === 'desert') cc.lerp(vgr, sstep(0.55, 0.8, fbm(x / 70 + 9, z / 70)) * 0.8); ca[k * 3] = cc.r; ca[k * 3 + 1] = cc.g; ca[k * 3 + 2] = cc.b; }
+    vm.geometry.setAttribute('color', new THREE.BufferAttribute(ca, 3)); vm.receiveShadow = q > 1; }
+  const slab = stdMat({ color: runCol }); ribbon(-T.edge, -T.edge - 0.05, -0.04, -0.5, slab, 1, 10); ribbon(T.edge + 0.05, T.edge, -0.5, -0.04, slab, 1, 10);
   if (sc === 'circuit') { const km = stdMat({ map: TEX.kerb }); TEX.kerb.repeat.set(1, 1); const f = i => Math.abs(T.K[T.idx(i)]) > 1 / 260;
     ribbon(-w2 - 1.3, -w2 + 0.1, 0.06, 0.02, km, 1, 2, f); ribbon(w2 - 0.1, w2 + 1.3, 0.02, 0.06, km, 1, 2, f); }
   // murs
@@ -378,7 +387,7 @@ function buildWorld(map, T) {
   // terrain
   let mnx = 1e9, mxx = -1e9, mnz = 1e9, mxz = -1e9; for (let i = 0; i < n; i++) { mnx = Math.min(mnx, T.X[i]); mxx = Math.max(mxx, T.X[i]); mnz = Math.min(mnz, T.Z[i]); mxz = Math.max(mxz, T.Z[i]); }
   const M = 380, step = [13, 10, 8][q], sx = mxx - mnx + 2 * M, sz = mxz - mnz + 2 * M, nx = Math.ceil(sx / step), nz = Math.ceil(sz / step);
-  const tg = new THREE.PlaneGeometry(sx, sz, nx, nz); tg.rotateX(-Math.PI / 2); tg.translate((mnx + mxx) / 2, 0, (mnz + mxz) / 2);
+  T.flatW = step * 1.5 + 1; const tg = new THREE.PlaneGeometry(sx, sz, nx, nz); tg.rotateX(-Math.PI / 2); tg.translate((mnx + mxx) / 2, 0, (mnz + mxz) / 2);
   const tp = tg.attributes.position, tc = new Float32Array(tp.count * 3), gc = new THREE.Color(th.ground), c2 = new THREE.Color();
   const rockC = new THREE.Color(sc === 'desert' ? '#8a4a28' : '#77736b');
   for (let i = 0; i < tp.count; i++) { const x = tp.getX(i), z = tp.getZ(i), h = T.terrainH(x, z); tp.setY(i, h);
@@ -1027,7 +1036,7 @@ const env = { solids(x, z) { return track.solidAt(x, z); }, ground(h, x, z) {
   const nl = Math.hypot(gr, 1); g.nx = -gr * tx / nl; g.ny = 1 / nl; g.nz = -gr * tz / nl; g.lat = h.lat; g.tx = tx; g.tz = tz;
   if (ab > T.edge) {
     if (map.wall === 'none' && ab > T.edge + 0.25 && T.meshH(x, z, g)) { // hors piste : le vrai relief affiché (fossé, talus, champs)
-      if (ab < T.edge + 1.6) { const k = (ab - T.edge - 0.25) / 1.35, yr = y - 0.45 * k; if (yr > g.y) { g.y = yr; g.nx = -gr * tx / nl; g.ny = 1 / nl; g.nz = -gr * tz / nl; } }
+      if (ab < T.edge + 3) { const yr = y - 0.03 - 0.23 * (ab - T.edge) / 3; if (yr > g.y) { g.y = yr; g.nx = -gr * tx / nl; g.ny = 1 / nl; g.nz = -gr * tz / nl; } }
       y = g.y;
     } else y -= 0.04;
   }
