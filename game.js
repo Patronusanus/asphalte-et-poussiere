@@ -1512,7 +1512,7 @@ function carPerf(spec) {
 // chaque mode n'accepte que sa catégorie de voitures (le contre-la-montre accepte tout)
 const MODE_CATS = { course: ['street'], drift: ['drift'], touge: ['touge'], rallye: ['rally'] };
 function allowedCats() { return MODE_CATS[selMode.id] || CATS.map(c => c.id); }
-addEventListener('carmodel', e => { if (state !== 'race' && selCar && e.detail === selCar.id) renderCars(); }); // modèle 3D détaillé arrivé : on rafraîchit le garage
+/*GLB-LOBBY*/ addEventListener('carmodel', e => { if (state === 'race' || !lobby) return; if (selCar && e.detail === selCar.id) { try { renderCars(); } catch (er) { try { showroomCar(); } catch (e2) { console.warn(e2); } } } const di = lobby.decorIds || []; if (di.includes(e.detail)) { try { lobby.decorCars(di.map(id => CARS.find(c => c.id === id))); } catch (er) { console.warn(er); } } }); // modèle 3D détaillé arrivé : on rafraîchit le garage
 function renderCars() {
   $('cMode2').textContent = selMode.name; $('cMap').textContent = selMap.name;
   $('catTabs').innerHTML = CATS.filter(c => allowedCats().includes(c.id)).map(c => `<button data-c="${c.id}" class="${c.id === curCat ? 'sel' : ''}">${c.name}</button>`).join('');

@@ -289,7 +289,8 @@ function create(renderer, ctx) {
   for (let i = 0; i < hexOn.length; i++) hex.setColorAt(i, new THREE.Color(0, 0, 0)); hex.instanceColor.needsUpdate = true;
 
   // voitures du décor (construites une fois)
-  function decorCars(specs) {
+  let decorIds = [];
+  function decorCars(specs) { /*GLB-LOBBY*/ while (liftCar.children.length) liftCar.remove(liftCar.children[0]); while (covered.children.length) covered.remove(covered.children[0]); decorIds = specs.map(c => c && c.id);
     if (specs[0]) { const m = ctx.car(specs[0], '#2f6fe0'); if (m.userData.blob) m.userData.blob.visible = false; liftCar.add(mergeStatic(m)); }
     if (specs[1]) { const m = ctx.car(specs[1], '#777'); if (m.userData.blob) m.userData.blob.visible = false;
       m.traverse(o => { if (o.isMesh) o.material = Array.isArray(o.material) ? o.material.map(() => cloth) : cloth; }); const mm = mergeStatic(m); mm.scale.set(1.04, 1.05, 1.02); mm.traverse(o => { if (o.isMesh) o.receiveShadow = true; }); covered.add(mm); }
@@ -377,7 +378,7 @@ function create(renderer, ctx) {
     camera.fov = narrow ? 46 : 40; camera.near = 0.1; camera.far = 70; camera.updateProjectionMatrix();
     camera.position.copy(camP); camera.lookAt(camL);
   }
-  return { scene: s, setCar, setInfo, showMap, update, decorCars, pointer, drag, release, accentOf: k => ACCENT[k] || ACCENT.none, get spin() { return spin; } };
+  return { scene: s, setCar, setInfo, showMap, update, decorCars, get decorIds() { return decorIds; }, pointer, drag, release, accentOf: k => ACCENT[k] || ACCENT.none, get spin() { return spin; } };
 }
 window.Lobby3D = { create, ACCENT };
 })();
