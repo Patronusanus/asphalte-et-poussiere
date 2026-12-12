@@ -13,7 +13,7 @@ Modèles Sketchfab récupérés via la base Objaverse, licence CC BY 4.0, adapt�
 - tengu : « Honda Civic Type R (EK9) » par LePoint_BAT, CC BY 4.0, https://sketchfab.com/3d-models/9c16754471f64040af8661765549357f
 - akuma : « 1996 Toyota MR2 W20 » par _Sheep19, CC BY 4.0, https://sketchfab.com/3d-models/f66020ee62d741ebb0adc1ba351300db
 - sora : « Mazda Miata MX-5 NA » par Lexyc16, CC BY 4.0, https://sketchfab.com/3d-models/d51fcd44b74f4daf8012c41e0400c041
-- lionne : « Peugeot 406SX » par ANDREO12, CC BY 4.0, https://sketchfab.com/3d-models/1e129b5cdb154ab987850d6154aaa9ea (logos et textes de la livrée effacés, voir patches/modeles/debrand.py)
+- lionne (Lionne 4-06 Supertourisme) : « Peugeot 406SX » par ANDREO12, CC BY 4.0, https://sketchfab.com/3d-models/1e129b5cdb154ab987850d6154aaa9ea (logos et textes de la livrée effacés, voir patches/modeles/debrand.py)
 - granit : « Generic Group B Hatchback » par Daniel Zhabotinsky, CC BY 4.0, https://sketchfab.com/3d-models/d78bdfc34e024ac7926853f9ae863190
 - boreal : « Mitsubishi Lancer Evolution IX » par Benit Kibabu, CC BY 4.0, https://sketchfab.com/3d-models/ee88ad9414884bdabaf0658943ac339b
 - sable : « Peugeot 205 Turbo 16 Rally Raid » par Dani Satellite, CC BY 4.0, https://sketchfab.com/3d-models/615aa16e2f1946f48bc3aca64e97b618
@@ -26,3 +26,35 @@ Même source (Sketchfab via Objaverse, CC BY 4.0), allégés et mis à l'échell
 - prop_bale : « Hay Bales » par FrodoUndead, CC BY 4.0, https://sketchfab.com/3d-models/6b775049e57e4d9da87977905493ebfb
 - prop_cone : « Traffic cone (Game ready) » par PT34, CC BY 4.0, https://sketchfab.com/3d-models/8cdac192abd044988c314eeb6377a3a0
 - nova : « Green Bug Stylized Scifi Car Free » par ferofluid, CC BY 4.0, https://sketchfab.com/3d-models/34f1a7734d474b34a8291f613a581ccb
+
+## Ajouts du 2026-12-12 (catégories réelles)
+- r106 : « Peugeot 106 Rallye » par Ricy, CC BY 4.0, https://sketchfab.com/3d-models/peugeot-106-rallye-30aac6cc818745878a5b5a0054264c5b (fichier fourni par Lucas)
+- celica : « Toyota Celica ST205 GT4 » par Daewoo123, CC BY 4.0, https://sketchfab.com/3d-models/af4fec1626f047339857d98b4f0f7273
+- impreza : « 98' Subaru Impreza 22B STi (Subaru Rally Livery) » par ashminggu, CC BY 4.0, https://sketchfab.com/3d-models/5a134fe54c3140b093c0660e63f0880e
+- quattro : « Audi Quattro S1 » par TonyWony, CC BY 4.0, https://sketchfab.com/3d-models/402697365eaa41a68a543b71d0e0bfa8
+- stratos : « Lancia Stratos HF - Rally - Alitalia Livery » par James Slater, CC BY 4.0, https://sketchfab.com/3d-models/76dfbe905346419d817fa03d1e46e547
+- e36 : « BMW E36 M3 » par Martin Trafas, CC BY 4.0, https://sketchfab.com/3d-models/762b90efd3dc413cb61c3e3c8097b8ac
+- cayman : « Porche 718 Cayman GT4 (Unrigged) » par TorresVisuals, CC BY 4.0, https://sketchfab.com/3d-models/7fed4bf5dedb4cc9bdef5f487a455abe
+- nsx : « Honda NSX 1990 » par Lexyc16, CC BY 4.0, https://sketchfab.com/3d-models/1cc15628a00a4739a6b6c01128927c8d
+- corvette : « Chevrolet Corvette (C7) » par Martin Trafas, CC BY 4.0, https://sketchfab.com/3d-models/2b509d1bce104224b147c81757f6f43a
+- r8lms : « Audi R8 Lms 2016 » par MR.RIP, CC BY 4.0, https://sketchfab.com/3d-models/68e525eb6e3c4476b09da2c498afb81b
+- hgt3 : « Lamborghini Huracan GT3 - Squadra Corse SDC » par SDC PERFORMANCE™️, CC BY 4.0, https://sketchfab.com/3d-models/648132e9899844c69b89afb1f1585353
+- s14 : « Nissan 200SX Silvia S14 » par Lexyc16, CC BY 4.0, https://sketchfab.com/3d-models/f2a917a924734a89a020e7f970e55e7c
+- rx8 : « Mazda RX8 » par yoshipicture, CC BY 4.0, https://sketchfab.com/3d-models/6c4dec575a814b1a87f484527b0ec1f1
+- onesixty : « Nissan 180sx v1 » par autoNgraphic, CC BY 4.0, https://sketchfab.com/3d-models/b37cea6e8a864a2aa602934ddb0e6ff0
+- chaser : « Toyota Chaser TourerV » par Swiss_Fox, CC BY 4.0, https://sketchfab.com/3d-models/ecc85a571cb64a2f94b77fae1d975b64
+- s15 : « Nissan Silvia S15 Custom » par Socksthecat, CC BY 4.0, https://sketchfab.com/3d-models/2c3481e502c24d818d23a5eb2be8dac9
+- eg6 : « 1991 Honda Civic EG6 » par rifdanzz, CC BY 4.0, https://sketchfab.com/3d-models/f81da34570b145deb463fa091604d251
+- db8 : « Honda Integra Type-R DB8 » par Lexyc16, CC BY 4.0, https://sketchfab.com/3d-models/c592bf582a1b430daaef753418fab22f
+- s2000 : « Honda S2000 » par LePoint_BAT, CC BY 4.0, https://sketchfab.com/3d-models/d9c29f53d41c42548673fd54650d22ca
+- fc : « Mazda RX-7 FC » par Lexyc16, CC BY 4.0, https://sketchfab.com/3d-models/8ac0df459f514950ab83ac37109a06ab
+- r32 : « Nissan Skyline R32 GT-R » par Lexyc16, CC BY 4.0, https://sketchfab.com/3d-models/8810e677eca543a6b840cf67dd064aa4
+
+## Décor des cartes (barrières, rochers, textures photo)
+Sketchfab via Objaverse, CC BY 4.0, allégés (patches/decor-meteo/prop.mjs) ; textures réduites à 384-512 px dans decor-tex.js :
+- prop_rail (glissière en W) : « SM Guardrail 01T » par gansaibow, https://sketchfab.com/3d-models/340565d651004a5da9180c50d021def7 (texture métal galvanisé ajoutée)
+- prop_jersey (séparateur béton) : « Concrete Barrier HQ » par sabriayes, https://sketchfab.com/3d-models/937e9d9d659543bf813a4002bbb14963
+- prop_rock : « Rock » par siesta, https://sketchfab.com/3d-models/b66d5b63deb447299ca3effa904bc789
+- prop_rockred : « Red Rock Photo-scan Gameready » par klessgyzen, https://sketchfab.com/3d-models/66b9ecc1a1a14a2e8e7234e9363b7360
+- prop_tyreslo : version allégée de prop_tyres (« Tire Stack » par Almonds321)
+- Textures : « Seamless PBR Texture Concrete 01 / Ground 01 / Wood 01 / Metal 02 » par Arthur.Zim (64e67e4f, 3c842e5d, 7df73eff, 561aec1f) ; « Canyonlands Stone Material », « Martian Rock Material 01 », « Gravel Material », « Coarse Dirt Material » par chrisg4919 (6315f08c, 7de04a3d, fab3bd59, 65da26b6) ; « Bark Material 002 » par ZpaintSlash (11cfae14) ; « PBR Stone Wall Material » par gallion311 (d55b1cb0) ; « Sidewalks » par caboose3d (36753593) ; « Concrete material » par d08370628 (ebe96885) ; « Rock » par siesta (b66d5b63). Liens : https://sketchfab.com/3d-models/<identifiant complet dans patches/decor-meteo/decor-meteo.py>

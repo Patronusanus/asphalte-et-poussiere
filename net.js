@@ -205,7 +205,9 @@ function renderLobby() {
     $('nInfo').textContent = h ? 'Mode : ' + (sl.mode ? sl.mode.name : '…') + ' · Carte : ' + (sl.map ? sl.map.name : '…') + ' · ' + (h.presence.p.ct === 0 ? 'fantômes' : 'chocs entre voitures') + ' (choisis par l’hôte) · ' + n + '/' + MAX_PLAYERS + ' joueurs' : 'En attente de l’hôte…';
   }
   const al = sl.mode ? G.allowedCats() : null;
-  $('nWarn').textContent = al && !al.includes(sl.car.cat) ? 'Ta voiture n’est pas de la catégorie de ce mode : choisis-en une autre.' : '';
+  const hp = !N.host && hostPeer(), hc = hp ? safeSpec(hp.presence.p.c) : null, D = window.GAME_DATA;
+  $('nWarn').textContent = al && !al.includes(sl.car.cat) ? 'Ta voiture n’est pas de la catégorie de ce mode : choisis-en une autre.'
+    : hc && (hc.cls !== sl.car.cls || hc.cat !== sl.car.cat) ? 'L’hôte roule en ' + D.clsOf(hc).name + ' : prends une voiture de cette catégorie, sinon tu ne prendras pas le départ.' : '';
 }
 
 // ---------------- Course ----------------
@@ -213,7 +215,7 @@ function launch(g) {
   if (typeof g.m !== 'string' || typeof g.mp !== 'string') return;
   N.raceId = g.id; N.contact = g.ct !== 0; N.ranked = !!g.rk; N.slots = g.sl.filter(x => typeof x === 'string').slice(0, MAX_PLAYERS);
   N.sendMs = N.slots.length > 4 ? 66 : 50; NETH.lo = N.slots.length > 4; // MULTI8 : 15 envois/s à 5+ (débit de l'hôte), modèles allégés
-  G.setMode(g.m, g.mp);
+  G.setMode(g.m, g.mp); if (window.Meteo) Meteo.setNet(g.wx); /*DECOR-METEO*/
   const sl = G.sel(); if (!sl.mode || sl.mode.id !== g.m || !sl.map || sl.map.id !== g.mp) return;
   for (const rm of N.rem.values()) { rm.buf.length = 0; rm.lastT = -1; rm.car = null; rm.d = null; rm.ghostUntil = 0; }
   N.picking = false; restoreGarage(); N.doneSeen = 0;
@@ -343,9 +345,10 @@ $('nMap').onchange = () => { G.setMode(G.sel().mode.id, $('nMap').value); pushIn
 $('nStart').onclick = () => {
   if (!N.host || !N.nroom) return;
   const sl = G.sel();
-  const others = players().filter(p => !p.sameTab).map(p => p.peer).sort();
+  const sameCls = p => { const c = safeSpec(p.presence.p.c); return c.cls === sl.car.cls && c.cat === sl.car.cat; }; /*CLS-NET*/
+  const others = players().filter(p => !p.sameTab && sameCls(p)).map(p => p.peer).sort();
   store.set('ct', ctOn() ? 1 : 0);
-  const g = { id: Math.random().toString(36).slice(2, 10), m: sl.mode.id, mp: sl.map.id, ct: ctOn() ? 1 : 0, sl: [N.me, ...others].filter(Boolean).slice(0, MAX_PLAYERS), rk: N.rq ? 1 : 0 };
+  const g = { id: Math.random().toString(36).slice(2, 10), m: sl.mode.id, mp: sl.map.id, ct: ctOn() ? 1 : 0, sl: [N.me, ...others].filter(Boolean).slice(0, MAX_PLAYERS), rk: N.rq ? 1 : 0 }; if (window.Meteo) g.wx = Meteo.pick(); /*DECOR-METEO*/
   N.nroom.presence({ p: myInfo(), g }).catch(() => {});
   launch(g);
 };

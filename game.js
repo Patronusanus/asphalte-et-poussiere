@@ -2,6 +2,7 @@
 (function () {
 'use strict';
 const { CARS, CATS, THEMES, SURF, TYRE_MU, MAPS, MODES, COLORS } = window.GAME_DATA;
+const { CLASSES, clsOf } = window.GAME_DATA; /*CLS-GAME*/ // catégories réelles (data.js)
 const NETH = window.NETH = window.NETH || {}; // points d'accroche du multijoueur (net.js)
 const G = 9.81, DT = 1 / 240, TAU = Math.PI * 2;
 const $ = id => document.getElementById(id);
@@ -380,7 +381,7 @@ function buildWorld(map, T) {
   const roadKind = map.surface === 'asphalt' ? 'asphalt' : map.surface;
   const rt = roadTex(roadKind, sc === 'mountain' || sc === 'city');
   const pOff = (m, u) => { m.polygonOffset = true; m.polygonOffsetFactor = -1; m.polygonOffsetUnits = u; return m; };
-  ribbon(w2, -w2, 0, 0, pOff(stdMat({ map: rt, roughness: roadKind === 'asphalt' ? 0.82 : 1 }), -4), 1, 20);
+  ribbon(w2, -w2, 0, 0, pOff(stdMat({ map: rt, roughness: roadKind === 'asphalt' ? 0.82 : 1 }), -4), 1, 20).userData.dk = 'road'; /*DECOR-METEO*/
   const runCol = { circuit: '#4f7d32', city: '#6b6d72', industrial: '#6f7176', mountain: '#6a6254', forest: '#5a4a32', desert: '#b06a3a' }[sc];
   if (map.runoff > 0.2) { const rm = pOff(stdMat({ color: runCol }), -3); ribbon(-w2, -T.edge, -0.03, -0.05, rm, 1, 10); ribbon(T.edge, w2, -0.05, -0.03, rm, 1, 10); }
   // bords de dalle
@@ -393,7 +394,7 @@ function buildWorld(map, T) {
   if (window.Veg && (sc === 'circuit' || sc === 'forest' || sc === 'mountain')) { vg.map = window.Veg.groundTex(0.5, 10 / 6); vg.color.setScalar(window.Veg.GROUND_GAIN); } // CARTES-VEG
   const slab = stdMat({ color: runCol }); ribbon(-T.edge, -T.edge - 0.05, -0.04, -0.5, slab, 1, 10); ribbon(T.edge + 0.05, T.edge, -0.5, -0.04, slab, 1, 10);
   if (sc === 'circuit') { const km = stdMat({ map: TEX.kerb }); TEX.kerb.repeat.set(1, 1); const f = i => Math.abs(T.K[T.idx(i)]) > 1 / 260;
-    ribbon(-w2 - 1.3, -w2 + 0.1, 0.06, 0.02, km, 1, 2, f); ribbon(w2 - 0.1, w2 + 1.3, 0.02, 0.06, km, 1, 2, f); }
+    ribbon(-w2 - 1.3, -w2 + 0.1, 0.06, 0.02, km, 1, 2, f).userData.dk = 'kerb'; ribbon(w2 - 0.1, w2 + 1.3, 0.02, 0.06, km, 1, 2, f).userData.dk = 'kerb'; } /*DECOR-METEO*/
   // murs
   if (map.wall !== 'none') {
     const wm = map.wall === 'tires' ? stdMat({ map: TEX.tires, side: THREE.DoubleSide }) : map.wall === 'rail' ? stdMat({ color: '#b9bec4', metalness: 0.6, roughness: 0.4, side: THREE.DoubleSide }) : stdMat({ color: '#a9a8a3', side: THREE.DoubleSide });
@@ -403,11 +404,11 @@ function buildWorld(map, T) {
         pos.push(x, T.Y[k] + bot, z, x, T.Y[k] + top, z); uv.push(s / 4, 0, s / 4, 1); }
       for (let i = 0; i < segs; i++) { const a = i * 2; ind.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); }
       const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); geo.setIndex(ind); geo.computeVertexNormals();
-      const m = new THREE.Mesh(geo, wm); m.castShadow = q > 1; grp.add(m); }
+      const m = new THREE.Mesh(geo, wm); m.castShadow = q > 1; grp.add(m); m.userData.dk = 'wall'; } /*DECOR-METEO*/
     if (map.wall === 'rail') { // poteaux
       const cnt = Math.floor(segs / 3) * 2, im = new THREE.InstancedMesh(new THREE.BoxGeometry(0.12, 1, 0.12), stdMat({ color: '#6d7177' }), cnt), m4 = new THREE.Matrix4(); let c = 0;
       for (let i = 0; i < segs && c < cnt; i += 3) for (const sd of [-1, 1]) { const rx = -T.TZ[i], rz = T.TX[i]; m4.makeTranslation(T.X[i] + rx * sd * (WD + 0.1), T.Y[i] + 0.4, T.Z[i] + rz * sd * (WD + 0.1)); im.setMatrixAt(c++, m4); }
-      im.count = c; grp.add(im); }
+      im.count = c; grp.add(im); im.userData.dk = 'wallpost'; } /*DECOR-METEO*/
   }
   // ligne de départ / arrivée + portique
   function gantry(i, label) {
@@ -476,7 +477,7 @@ function buildWorld(map, T) {
   const vc = new THREE.MeshLambertMaterial({ vertexColors: true });
   const pine = mergeColored([[new THREE.CylinderGeometry(0.25, 0.35, 2.2, 6).translate(0, 1.1, 0), '#4a3220'], [new THREE.ConeGeometry(2.2, 5, 7).translate(0, 4, 0), '#24502a'], [new THREE.ConeGeometry(1.6, 4, 7).translate(0, 6.6, 0), '#2c5f31']]);
   const leafy = mergeColored([[new THREE.CylinderGeometry(0.3, 0.4, 2.6, 6).translate(0, 1.3, 0), '#5a3d25'], [new THREE.IcosahedronGeometry(2.6, 0).translate(0, 4.4, 0), '#3f7a2c']]);
-  const rock = new THREE.DodecahedronGeometry(1, 0);
+  const rock = new THREE.DodecahedronGeometry(1, 0); rock.userData.dk = 'rock'; /*DECOR-METEO*/
   const farMount = new THREE.ConeGeometry(1, 1, 7).translate(0, 0.5, 0);
   if (sc === 'circuit') {
     scatter(leafy, vc, Math.round(500 * dens), 6, 90, 0.8, 1.5, { solid: 0.45, veg: 'chene', vh: 9, fbH: 6.8 });
@@ -1166,7 +1167,7 @@ function viewAccent() { if (hoverAccent) return hoverAccent; if (curView === 'sN
 function lobbyInfo() {
   if (!lobby) return; const ac = lobby.accentOf(viewAccent());
   if (curView === 'sCar' || (curView === 'sNet' && selCar)) { const pf = carPerf(selCar);
-    lobby.setInfo({ accent: ac, step: 'GARAGE', title: selCar.name, sub: (CATS.find(c => c.id === selCar.cat) || {}).name + ' · ' + { RWD: 'Propulsion', FWD: 'Traction', AWD: '4 roues motrices' }[selCar.drive],
+    lobby.setInfo({ accent: ac, step: 'GARAGE', title: selCar.name, sub: (CATS.find(c => c.id === selCar.cat) || {}).name + ' · ' + clsOf(selCar).name + ' · ' + { RWD: 'Propulsion', FWD: 'Traction', AWD: '4 roues motrices' }[selCar.drive],
       lines: [selCar.hp + ' ch · ' + selCar.kg + ' kg', '0-100 : ' + pf.t100.toFixed(1) + ' s', 'V. max : ' + Math.round(pf.vmax) + ' km/h'],
       stats: [['Puissance', selCar.hp / 650], ['Légèreté', 1 - (selCar.kg - 900) / 900], ['Adhérence', (selCar.grip - 0.9) / 0.27]] }); }
   else if (curView === 'sMap' && selMode) { const m = hoverMap || selMap || MAPS.find(x => x.modes.includes(selMode.id));
@@ -1183,31 +1184,34 @@ function startRace() {
   for (const o of document.querySelectorAll('.over')) o.classList.remove('on');
   disposeScene(scene);
   track = new Track(map);
-  const th = THEMES[map.theme];
+  const th = window.Meteo ? Meteo.theme(map, THEMES[map.theme]) : THEMES[map.theme]; window.__th = th; /*DECOR-METEO*/
   matCache.clear(); raceFog = th.fogFar; const fogF = th.fogFar * GX.dist;
   scene = new THREE.Scene(); scene.fog = new THREE.Fog(th.fog, fogF * 0.3, fogF * 1.1); scene.background = new THREE.Color(th.fog);
-  skyMesh = skyDome(th.sky[0], th.sky[1], th.fog); scene.add(skyMesh);
+  skyMesh = (window.Meteo && Meteo.sky(th)) || skyDome(th.sky[0], th.sky[1], th.fog); scene.add(skyMesh); /*DECOR-METEO*/
   scene.environment = GX.refl ? window.CarModels.makeEnv(renderer, th.sky[0], th.sky[1], th.sunColor, false) : null;
   scene.add(new THREE.HemisphereLight(th.sky[0], th.ground, th.hemi));
-  sun = new THREE.DirectionalLight(th.sunColor, th.sun); sun.position.set(th.lowSun ? 120 : 60, th.lowSun ? 45 : 140, 80);
+  sun = new THREE.DirectionalLight(th.sunColor, th.sun); sun.position.set(...(th.sunOff || [th.lowSun ? 120 : 60, th.lowSun ? 45 : 140, 80])); /*DECOR-METEO*/
   if (GX.shadow > 0) { sun.castShadow = true; const ms = [0, 1024, 1024, 2048, 4096][GX.shadow], ext = GX.shadow > 3 ? 70 : 45; sun.shadow.mapSize.set(ms, ms); const sc = sun.shadow.camera; sc.left = -ext; sc.right = ext; sc.top = ext; sc.bottom = -ext; sc.near = 1; sc.far = 400; sun.shadow.bias = -0.0005; sun.shadow.normalBias = 0.03; }
   renderer.shadowMap.enabled = GX.shadow > 0;
   scene.add(sun); scene.add(sun.target);
   world = simplify(buildWorld(map, track)); scene.add(world);
+  window.__simplifyMat = m => GX.mat >= 2 ? m : simplifyMat(m, GX.mat); /*DECOR-METEO*/
+  if (window.Decor) try { Decor.dress(world, map, track, GX); } catch (e) { console.warn('Decor', e); }
+  if (window.Meteo) try { Meteo.start(scene, th, world, GX); } catch (e) { console.warn('Meteo', e); }
   camera.far = fogF + 300; camera.updateProjectionMatrix(); lagS.t = 0; lagS.low = 0;
   buildFx(scene, SURF[map.surface].dirt); buildSplash(scene);
   // voitures
   cars = []; let nAI = NETH.active ? 0 : mode.id === 'course' ? 5 : mode.id === 'touge' ? 1 : 0;
   if (window.ECOH && !NETH.active) nAI = ECOH.nAI(mode, nAI); // course classée contre l'IA
-  const pool = CARS.filter(c => c.id !== selCar.id && !c.rocket && c.cat === (selCar.cat === 'fusee' ? (MODE_CATS[mode.id] || ['street'])[0] : selCar.cat)); /*FUSEE-IA*/
+  const pool = CARS.filter(c => c.id !== selCar.id && !c.rocket && c.cat === (selCar.cat === 'fusee' ? (MODE_CATS[mode.id] || ['street'])[0] : selCar.cat) && (selCar.cat === 'fusee' ? c.cls === (CLASSES[c.cat] || [{}])[0].id : c.cls === selCar.cls)); /*FUSEE-IA*/
   const R = rng(Date.now() & 0xffff);
   let list = [];
-  for (let k = 0; k < nAI; k++) { const spec = pool[Math.floor(Math.random() * pool.length)] || CARS[0]; const col = COLORS[Math.floor(Math.random() * COLORS.length)]; const c = new Car(spec, col, false); c.aiSkill = 0.95 + R() * 0.06 + (spec.hp < selCar.hp - 80 ? 0.02 : 0); list.push(c); }
-  player = new Car(selCar, selColor, true); player.aiSkill = 1; player.auto = S.gear === 'auto'; list.push(player);
+  for (let k = 0; k < nAI; k++) { const spec = pool[Math.floor(Math.random() * pool.length)] || (selCar.rocket ? CARS[0] : selCar); const col = COLORS[Math.floor(Math.random() * COLORS.length)]; const c = new Car(spec, col, false); c.aiSkill = 0.95 + R() * 0.06 + (spec.hp < selCar.hp - 80 ? 0.02 : 0); list.push(c); }
+  player = new Car(window.Tuning ? Tuning.spec(selCar, mode) : selCar, selColor, true); /*TUNE-GAME*/ player.aiSkill = 1; player.auto = S.gear === 'auto'; list.push(player);
   if (NETH.active && NETH.arrange) list = NETH.arrange(list, player, Car) || list;
-  if (AU.ctx && window.EngineSound) { try { if (AU.engSnd) AU.engSnd.dispose(); AU.engSnd = new window.EngineSound.EngineSound(AU.ctx, AU.master, selCar); } catch (err) { AU.engSnd = null; } }
+  if (AU.ctx && window.EngineSound) { try { if (AU.engSnd) AU.engSnd.dispose(); AU.engSnd = new window.EngineSound.EngineSound(AU.ctx, AU.master, player.spec); } catch (err) { AU.engSnd = null; } }
   list.forEach((c, k) => { c.auto = c.isPlayer ? S.gear === 'auto' : true; c.tc = !c.isPlayer || S.tc; c.abs = !c.isPlayer || S.abs; c.mesh = makeCarMesh(c); scene.add(c.mesh);
-    c.amb = AMBIENT[map.theme] ?? 20; c.wheels.forEach(w => w.T = c.amb + (c.isPlayer ? 40 : 45)); c.wheelsFx = [{}, {}, {}, {}]; c.lap = 0; c.half = true; c.done = false; c.finishT = 0; c.lapStart = 0; c.lane = 0; cars.push(c); });
+    c.amb = (AMBIENT[map.theme] ?? 20) + (th.dT || 0); /*DECOR-METEO*/ c.wheels.forEach(w => w.T = c.amb + (c.isPlayer ? 40 : 45)); c.wheelsFx = [{}, {}, {}, {}]; c.lap = 0; c.half = true; c.done = false; c.finishT = 0; c.lapStart = 0; c.lane = 0; cars.push(c); });
   // grille de départ
   const T = track;
   cars.forEach((c, k) => {
@@ -1477,11 +1481,11 @@ function updateVisuals(dt) {
   camera.position.copy(camPos);
   if (camShake > 0) { const k = hood ? 0.35 : 1; camera.position.x += (Math.random() - 0.5) * camShake * k; camera.position.y += (Math.random() - 0.5) * camShake * k; camShake = Math.max(0, camShake - dt * 0.6); }
   camera.lookAt(camLook);
-  if (skyMesh) { skyMesh.position.copy(camera.position); skyMesh.scale.setScalar(camera.far * 0.9 / 1200); } // le ciel suit la caméra et reste dans le champ de vue
+  if (skyMesh) { skyMesh.position.copy(camera.position); skyMesh.scale.setScalar(camera.far * 0.9 / 1200); } if (window.Meteo) Meteo.update(dt, camera); /*DECOR-METEO*/ // le ciel suit la caméra et reste dans le champ de vue
   if (window.__camFix) { const f = window.__camFix; camera.position.set(f.x, f.y, f.z); camera.lookAt(f.tx, f.ty, f.tz); }
   const fov = S.fov[camMode] + clamp(p.speed / 80, 0, 1) * (camMode === 3 ? 3 : hood ? 5 : 16); if (Math.abs(camera.fov - fov) > 0.1) { camera.fov = lerp(camera.fov, fov, dt * 3); camera.updateProjectionMatrix(); if (fx.smokeMat) fx.smokeMat.uniforms.scale.value = innerHeight * pixelRatio * 0.5 / Math.tan(camera.fov * Math.PI / 360); }
   // soleil qui suit le joueur
-  if (sun) { const th = THEMES[map.theme]; sun.target.position.set(p.x, p.y, p.z); sun.position.set(p.x + (th.lowSun ? 120 : 60), p.y + (th.lowSun ? 45 : 140), p.z + 80); }
+  if (sun) { const th = window.__th || THEMES[map.theme], so = th.sunOff || [th.lowSun ? 120 : 60, th.lowSun ? 45 : 140, 80]; sun.target.position.set(p.x, p.y, p.z); sun.position.set(p.x + so[0], p.y + so[1], p.z + so[2]); } /*DECOR-METEO*/
   if (headL) { headL.position.set(p.x + s * 1.5, p.y + 1.0, p.z + co * 1.5); headL.target.position.set(p.x + s * 25, p.y, p.z + co * 25); }
 }
 
@@ -1595,7 +1599,7 @@ function frame(now) {
     audioUpdate(null, 0, false);
     lobby.update(dt, camera, curView, { accent: viewAccent() });
     renderer.shadowMap.enabled = lobbyQ() > 0;
-    renderer.render(showroom, camera); camera.near = 0.3; camera.far = 1500;
+    if (!window.ATELIER_ON) renderer.render(showroom, camera); /*ATELIER*/ camera.near = 0.3; camera.far = 1500;
   }
   frameMs = lerp(frameMs, performance.now() - t0, 0.1);
 }
@@ -1652,10 +1656,10 @@ function allowedCats() { return [...(MODE_CATS[selMode.id] || CATS.map(c => c.id
 /*GLB-LOBBY*/ addEventListener('carmodel', e => { if (state === 'race' || !lobby) return; if (selCar && e.detail === selCar.id) { try { renderCars(); } catch (er) { try { showroomCar(); } catch (e2) { console.warn(e2); } } } const di = lobby.decorIds || []; if (di.includes(e.detail)) { try { lobby.decorCars(di.map(id => CARS.find(c => c.id === id))); } catch (er) { console.warn(er); } } }); // modèle 3D détaillé arrivé : on rafraîchit le garage
 function renderCars() {
   $('cMode2').textContent = selMode.name; $('cMap').textContent = selMap.name;
-  $('catTabs').innerHTML = CATS.filter(c => allowedCats().includes(c.id)).map(c => `<button data-c="${c.id}" class="${c.id === curCat ? 'sel' : ''}">${c.name}</button>`).join('');
-  for (const b of $('catTabs').children) b.onclick = () => { curCat = b.dataset.c; selCar = CARS.find(c => c.cat === curCat); selColor = selCar.color; renderCars(); };
-  const sp = selCar, pf = carPerf(sp), list = CARS.filter(c => c.cat === curCat), k = list.indexOf(sp);
-  $('carName').textContent = sp.name; $('carSub').textContent = `${k + 1} / ${list.length} · ${{ RWD: 'Propulsion', FWD: 'Traction', AWD: '4 roues motrices' }[sp.drive]}`;
+  $('catTabs').innerHTML = allowedCats().flatMap(cat => (CLASSES[cat] || []).filter(k => CARS.some(c => c.cat === cat && c.cls === k.id)).map(k => ({ cat, k }))).map(({ cat, k }) => `<button data-c="${cat}" data-k="${k.id}" class="${cat === curCat && k.id === selCar.cls ? 'sel' : ''}" title="${k.d || ''}">${k.name}${window.ECO && ECO.clsLocked && ECO.clsLocked(cat, k.id) ? ' 🔒' : ''}</button>`).join('');
+  for (const b of $('catTabs').children) b.onclick = () => { curCat = b.dataset.c; selCar = CARS.find(c => c.cat === curCat && c.cls === b.dataset.k) || CARS.find(c => c.cat === curCat); selColor = selCar.color; renderCars(); };
+  const sp = selCar, pf = carPerf(sp), list = CARS.filter(c => c.cat === curCat && c.cls === sp.cls), k = list.indexOf(sp);
+  $('carName').textContent = sp.name; $('carSub').textContent = `${clsOf(sp).name} · ${k + 1} / ${list.length} · ${{ RWD: 'Propulsion', FWD: 'Traction', AWD: '4 roues motrices' }[sp.drive]}`;
   $('carDesc').textContent = sp.desc;
   if ($('carCredit')) $('carCredit').textContent = window.CarModels.credit ? window.CarModels.credit(sp.id) : '';
   const rows = [['Puissance', sp.hp / 650, sp.hp + ' ch'], ['Poids', 1 - (sp.kg - 900) / 900, sp.kg + ' kg'], ['0 à 100 km/h', 1 - (pf.t100 - 2.5) / 6, pf.t100.toFixed(1) + ' s'], ['Vitesse max', (pf.vmax - 180) / 170, Math.round(pf.vmax) + ' km/h'], ['Adhérence', (sp.grip - 0.9) / 0.27, Math.round(sp.grip * 100)], ['Sur terre', (sp.dirt - 0.65) / 0.35, Math.round(sp.dirt * 100)]];
@@ -1667,7 +1671,7 @@ function renderCars() {
   document.documentElement.style.setProperty('--acc', window.Lobby3D.ACCENT[selMode ? selMode.id : 'none']);
   showroomCar();
 }
-function cycleCar(d) { const list = CARS.filter(c => c.cat === curCat); const k = (list.indexOf(selCar) + d + list.length) % list.length; selCar = list[k]; selColor = selCar.color; renderCars(); }
+function cycleCar(d) { const list = CARS.filter(c => c.cat === curCat && c.cls === selCar.cls); const k = (list.indexOf(selCar) + d + list.length) % list.length; selCar = list[k]; selColor = selCar.color; renderCars(); }
 // import d'un modèle .glb pour la voiture sélectionnée
 $('bImport').onclick = () => $('fImport').click();
 $('fImport').onchange = e => {

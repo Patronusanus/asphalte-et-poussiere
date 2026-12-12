@@ -17,7 +17,9 @@ const nf = n => Math.round(n).toLocaleString('fr-FR');
 const WELCOME = 300, EARN_MAX = 250, EARN_GAP = 40000, DAY_MAX = 4000;
 // voitures : les 2 moins puissantes de chaque catégorie sont offertes, les autres se paient selon le rapport poids/puissance
 const FREE = new Set();
-for (const cat of new Set(CARS.map(c => c.cat))) if (cat !== 'fusee') CARS.filter(c => c.cat === cat).sort((a, b) => a.hp - b.hp).slice(0, 2).forEach(c => FREE.add(c.id));
+const GD = window.GAME_DATA, CLASSES = GD.CLASSES, clsOf = GD.clsOf; /*CLS-ECO*/
+for (const cat of new Set(CARS.map(c => c.cat))) if (cat !== 'fusee') { const k0 = (CLASSES[cat] || [])[0]; CARS.filter(c => c.cat === cat && k0 && c.cls === k0.id).sort((a, b) => a.hp / a.kg - b.hp / b.kg).slice(0, 2).forEach(c => FREE.add(c.id)); }
+['brisa', 'kaze', 'mirage', 'lionne', 'sora', 'hachi', 'taiga', 'boreal'].forEach(id => FREE.add(id)); // offertes avant les catégories : le restent
 const carPrice = c => FREE.has(c.id) ? 0 : c.price ? c.price : Math.round((300 + c.hp / c.kg * 6000) / 50) * 50;
 // b = bonus de l'aura en % : acc (couple moteur), vit (vitesse de pointe, via la traînée), grip (adhérence), frein (force de freinage)
 const AURAS = [
@@ -37,6 +39,7 @@ const PACKS = [{ n: 500, e: '0,99 €' }, { n: 1200, e: '1,99 €', b: '+20 %' }
 function priceOf(item) {
   if (item.startsWith('car_')) { const c = CARS.find(x => 'car_' + x.id === item); return c ? carPrice(c) : null; }
   if (item.startsWith('aura_')) { const a = AURAS.find(x => 'aura_' + x.id === item); return a ? a.price : null; }
+  if (item.startsWith('tu_')) return window.Tuning ? window.Tuning.priceOf(item) : null;
   const g = GRIP.find(x => x.id === item); return g ? g.price : null;
 }
 // rangs du multijoueur classé (points de rang « RP »)
@@ -112,6 +115,8 @@ body.mmRoom #sNet .ncode,body.mmRoom #nHostSet,body.mmRoom #nStart{display:none!
 .ecoEarn{display:flex;gap:10px;flex-wrap:wrap;align-items:center;background:linear-gradient(90deg,rgba(255,204,51,.18),transparent);border-left:4px solid #ffcc33;border-radius:4px;padding:8px 12px}
 .ecoEarn .scN{font:800 italic 30px "Barlow Condensed",sans-serif}.ecoEarn small{color:var(--mute)}
 #ecoLock{display:none;align-items:center;gap:10px;flex-wrap:wrap;background:#202227;border-left:4px solid #ffcc33;border-radius:6px;padding:8px 12px}
+.shCats{display:flex;gap:6px;flex-wrap:wrap;margin:6px 0 2px}.shCats button.sel{background:var(--acc,#e8322b);color:#fff}
+h3.shCls{margin:14px 0 8px;font:800 italic 24px "Barlow Condensed",sans-serif;display:flex;gap:10px;align-items:baseline;flex-wrap:wrap}h3.shCls small{font:400 13px Barlow,sans-serif;color:var(--mute)}h3.shCls .lockR{font:600 14px Barlow,sans-serif;margin-left:auto}
 #ecoLock.on{display:flex}#ecoLock button{background:#ffcc33;color:#241400;border:0;font-weight:700}
 `;
 document.head.appendChild(css);
@@ -166,6 +171,7 @@ async function flushEarn() {
 async function buy(item) {
   const p = priceOf(item); if (p == null || owns(item)) return false;
   if (W.c < p) { toast('Pas assez de speedcoins : il te manque ' + sc(p - W.c)); return false; }
+  if (item.startsWith('car_')) { const car = CARS.find(x => 'car_' + x.id === item); if (car && !rankOk(car)) { toast('Catégorie ' + esc(clsOf(car).name) + ' : il faut le rang ' + TIERS[clsOf(car).r].n + ' pour l’acheter.'); return false; } }
   if (!API) { W.c -= p; W.inv[item] = true; saveLocal(); refresh(); return true; }
   if (!W.srv) { toast('Boutique hors ligne pour le moment. Réessaie dans un instant.'); return false; }
   try {
@@ -176,6 +182,9 @@ async function buy(item) {
 }
 
 // ======================= Rang =======================
+// rang requis pour ACHETER dans une catégorie (data.js CLASSES[].r = niveau de rang : 0 Bitume … 6 Légende)
+function rankOk(car) { return tierOf(R.rp).k >= (clsOf(car).r || 0); }
+function clsLocked(cat, id) { const k = (CLASSES[cat] || []).find(x => x.id === id); if (!k || tierOf(R.rp).k >= k.r) return false; return !CARS.some(c => c.cat === cat && c.cls === id && owns('car_' + c.id)); }
 const R = { rp: ls.get('rp', 0), g: ls.get('rpg', 0), srv: null };
 async function loadRank() {
   if (!API) return;
@@ -252,11 +261,11 @@ function renderMulti() {
   $('mRank').style.display = M.k === 'r' ? '' : 'none'; refreshRank();
   if (!modeOk(M.mode)) M.mode = 'course';
   $('mDesc').textContent = M.k === 'r'
-    ? 'Tu affrontes des pilotes de ton niveau. Gagner rapporte des points de rang (RP) et plus de speedcoins ; plus tu montes, plus les adversaires (et l’IA) sont féroces.'
+    ? 'Tu affrontes des pilotes de ton niveau, dans la catégorie de ta voiture. Gagner rapporte des points de rang (RP) et plus de speedcoins ; plus tu montes, plus les adversaires (et l’IA) sont féroces.'
     : 'Sans enjeu de rang : partie rapide avec n’importe qui, ou salon privé avec tes potes.';
   $('mModes').innerHTML = MODES.filter(m => modeOk(m.id)).map(m => `<button data-m="${m.id}" style="--acc:${ACC[m.id] || '#e8322b'}" class="${m.id === M.mode ? 'sel' : ''}">${esc(m.name)}<small>${MAPS.filter(x => x.modes.includes(m.id)).length} cartes</small></button>`).join('');
   for (const b of $('mModes').children) b.onclick = () => { if (M.search) return; M.mode = b.dataset.m; ls.set('mmode', M.mode); pickMap(); renderMulti(); };
-  const car = G.sel().car; $('mCar').textContent = car ? car.name : '—';
+  const car = G.sel().car; $('mCar').textContent = car ? car.name + ' · ' + clsOf(car).name : '—';
   const can = !!API, aiOk = AI_MODES.includes(M.mode), t = tierOf(R.rp);
   let h = '';
   if (M.k === 'r') {
@@ -306,7 +315,7 @@ const newCode = () => Array.from({ length: 4 }, () => ALPHA[Math.floor(Math.rand
 function stat(h, spin) { const e = $('mmStat'); e.innerHTML = (spin ? '<span class="spin"></span>' : '') + h; e.classList.toggle('on', !!h); }
 async function startSearch(ranked) {
   const N = NETR(); if (!API || !N.api) return;
-  fixCar(); const q = (ranked ? 'r_' : 'u_') + M.mode;
+  fixCar(); const q = (ranked ? 'r_' : 'u_') + M.mode + '_' + (G.sel().car.cls || 'x');
   M.search = { q, ranked, t0: Date.now(), host: false, code: null, hb: 0, n: 0 };
   N.rq = ranked; document.body.classList.add('mmRoom');
   $('mBtns').innerHTML = '<button id="mCancel">Annuler la recherche</button>'; $('mCancel').onclick = () => { stopSearch(); renderMulti(); };
@@ -388,13 +397,14 @@ document.querySelector('#sCar [data-back]').addEventListener('click', e => { con
 function lockUI() {
   const car = G.sel().car; if (!car) return; const it = 'car_' + car.id, locked = !owns(it), p = carPrice(car);
   lockBox.classList.toggle('on', locked); $('bGo').disabled = locked;
+  if (locked && !rankOk(car)) { const k = clsOf(car); lockBox.innerHTML = `<span>🔒 Catégorie ${esc(k.name)} : atteins le rang <b style="color:${TIERS[k.r].col}">${TIERS[k.r].n}</b> en multijoueur classé pour l’acheter (${sc(p)}).</span>`; return; }
   if (locked) { lockBox.innerHTML = `<span>🔒 Voiture à débloquer : ${sc(p)}</span><span class="spacer"></span><button id="ecoBuyCar">Acheter</button>`;
     $('ecoBuyCar').onclick = async () => { if (W.c < p) { openShop('cars'); return; } const b = $('ecoBuyCar'); if (b.dataset.c !== '1') { b.dataset.c = '1'; b.textContent = 'Confirmer (' + nf(p) + ')'; return; }
       b.disabled = true; if (await buy(it)) toast(`${esc(car.name)} est à toi !`); lockUI(); }; }
 }
 new MutationObserver(lockUI).observe($('carName'), { childList: true, characterData: true, subtree: true });
 // en ouvrant le garage, on se place sur une voiture possédée
-new MutationObserver(() => { if ($('sCar').classList.contains('on')) { const car = G.sel().car; if (car && !owns('car_' + car.id)) { const list = CARS.filter(c => c.cat === car.cat); for (let i = 0; i < list.length && !owns('car_' + G.sel().car.id); i++) $('nextCar').click(); } lockUI(); } })
+new MutationObserver(() => { if ($('sCar').classList.contains('on')) { const car = G.sel().car; if (car && !owns('car_' + car.id)) { const list = CARS.filter(c => c.cat === car.cat && c.cls === car.cls); for (let i = 0; i < list.length && !owns('car_' + G.sel().car.id); i++) $('nextCar').click(); } lockUI(); } })
   .observe($('sCar'), { attributes: true, attributeFilter: ['class'] });
 { const go = $('bGo').onclick; $('bGo').onclick = () => {
   const car = G.sel().car; if (!owns('car_' + car.id)) { lockUI(); return; }
@@ -407,12 +417,12 @@ ov.innerHTML = `<div class="box"><div class="shead"><h2>Boutique</h2><span class
 <div class="tabs" id="shTabs"><button data-t="cars" class="sel">Voitures</button><button data-t="auras">Auras</button><button data-t="coins">Speedcoins</button></div>
 <div id="shBody"></div></div>`;
 document.body.appendChild(ov);
-let shTab = 'cars';
+let shTab = 'cars', shCat = ls.get('shCat', 'street');
 function openShop(tab) { if (tab) shTab = tab; ov.classList.add('on'); renderShop(); }
 $('shClose').onclick = () => ov.classList.remove('on');
 ov.addEventListener('click', e => { if (e.target === ov) ov.classList.remove('on'); });
 for (const b of $('shTabs').children) b.onclick = () => { shTab = b.dataset.t; renderShop(); };
-const CATN = { drift: 'Drift', street: 'Course de rue', touge: 'Touge', rally: 'Rallye' };
+const CATN = { drift: 'Drift', street: 'Course', touge: 'Touge', rally: 'Rallye', fusee: 'Fusée' };
 function buyBtn(item, p) { return owns(item) ? '' : `<button class="buy" data-buy="${item}" ${W.c < p ? 'title="Pas assez de speedcoins"' : ''}>${COIN}${nf(p)}</button>`; }
 function renderShop() {
   for (const b of $('shTabs').children) b.classList.toggle('sel', b.dataset.t === shTab);
@@ -420,10 +430,16 @@ function renderShop() {
   const eqA = ls.get('aura', ''), gripOn = ls.get('gripOn', 1);
   let h = '';
   if (shTab === 'cars') {
-    const cars = CARS.slice().sort((a, b) => (a.cat > b.cat ? 1 : a.cat < b.cat ? -1 : carPrice(a) - carPrice(b)));
-    h = `<p class="tag" style="font-size:14px">Les voitures de départ sont offertes. Les plus performantes se débloquent avec des speedcoins.</p><div class="sgrid">` + cars.map(c => { const it = 'car_' + c.id, p = carPrice(c), pf = G.carPerf(c);
-      return `<div class="sitem"><span class="chip" style="justify-self:start">${CATN[c.cat] || c.cat}</span><h3>${esc(c.name)}</h3><div class="chips"><span class="chip">${c.hp} ch</span><span class="chip">${c.kg} kg</span><span class="chip">0-100 ${pf.t100.toFixed(1)} s</span><span class="chip">${Math.round(pf.vmax)} km/h</span></div>
-      ${owns(it) ? `<span class="own">${p ? 'Débloquée' : 'Offerte'}</span>` : buyBtn(it, p)}</div>`; }).join('') + '</div>';
+    const rk = tierOf(R.rp);
+    h = `<p class="tag" style="font-size:14px">Chaque discipline a ses vraies catégories : tu ne cours que contre des voitures de la même catégorie. Ton rang en multijoueur classé (actuellement <b style="color:${rk.col}">${esc(rk.name)}</b>) débloque l’achat des catégories supérieures. Survole une voiture pour la faire tourner.</p><div class="shCats">` +
+      ['street', 'drift', 'touge', 'rally', 'fusee'].map(cat => `<button data-sc="${cat}" class="${shCat === cat ? 'sel' : ''}">${CATN[cat]}</button>`).join('') + '</div>';
+    for (const k of CLASSES[shCat] || []) {
+      const cars = CARS.filter(c => c.cat === shCat && c.cls === k.id).sort((a, b) => carPrice(a) - carPrice(b)); if (!cars.length) continue;
+      const lock = rk.k < k.r;
+      h += `<h3 class="shCls">${esc(k.name)} <small>${esc(k.d || '')}</small>${lock ? `<span class="lockR">🔒 rang <b style="color:${TIERS[k.r].col}">${TIERS[k.r].n}</b> requis</span>` : ''}</h3><div class="sgrid">` + cars.map(c => { const it = 'car_' + c.id, p = carPrice(c), pf = G.carPerf(c);
+        return `<div class="sitem car"><div class="cprev" data-prev="${c.id}"></div><h3>${esc(c.name)}</h3><div class="chips"><span class="chip">${c.hp} ch</span><span class="chip">${c.kg} kg</span><span class="chip">${({ RWD: 'Propulsion', FWD: 'Traction', AWD: '4x4' })[c.drive]}</span><span class="chip">0-100 ${pf.t100.toFixed(1)} s</span><span class="chip">${Math.round(pf.vmax)} km/h</span>${window.Tuning && Tuning.can(c.id) ? '<span class="chip bn">Préparable</span>' : ''}</div>
+        ${owns(it) ? `<span class="own">${p ? 'Débloquée' : 'Offerte'}</span>` : lock ? `<button disabled>🔒 ${COIN}${nf(p)}</button>` : buyBtn(it, p)}</div>`; }).join('') + '</div>';
+    }
   } else if (shTab === 'auras') {
     h = `<p class="tag" style="font-size:14px">Une aura entoure ta voiture en course et lui donne un vrai avantage (accélération, vitesse max, grip ou freinage) sur toutes tes voitures. Une seule aura équipée à la fois. Les autres pilotes voient ton aura en ligne.</p><div class="sgrid">` + AURAS.map(a => { const it = 'aura_' + a.id, o = owns(it), eq = eqA === a.id;
       return `<div class="sitem ${eq ? 'eq' : ''}"><div class="aprev ${a.rainbow ? 'rb' : ''}" style="--ac:${a.col}"><s></s><s></s><b></b><i></i></div><h3>${esc(a.name)}</h3><div class="chips">${bonusTxt(a.b).map(t => `<span class="chip bn">${t}</span>`).join('')}</div><p>${esc(a.d)}</p>
@@ -441,6 +457,8 @@ function renderShop() {
     <span>Multi classé</span><span>× 1,5 et bonus selon ton rang</span><span>Bienvenue</span><span>${sc(WELCOME)} offerts au premier lancement</span></div>`;
   }
   $('shBody').innerHTML = h;
+  for (const b of $('shBody').querySelectorAll('[data-sc]')) b.onclick = () => { shCat = b.dataset.sc; ls.set('shCat', shCat); renderShop(); };
+  if (window.CarPreview) try { CarPreview.fill($('shBody')); } catch (e) { console.warn(e); }
   for (const b of $('shBody').querySelectorAll('[data-buy]')) b.onclick = async () => {
     const it = b.dataset.buy, p = priceOf(it);
     if (W.c < p) { toast('Il te manque ' + sc(p - W.c) + '. Gagne des courses pour en avoir plus !'); return; }
@@ -618,14 +636,16 @@ function rules() {
   const base = JSON.parse(LB.rules()).rules;
   const items = [...CARS.filter(c => carPrice(c) > 0).map(c => ['car_' + c.id, carPrice(c)]), ...AURAS.map(a => ['aura_' + a.id, a.price]), ...GRIP.map(g => [g.id, g.price])];
   const nd = k => `newData.child('${k}').val()`, od = k => `data.child('${k}').val()`;
-  const priceOk = '(' + items.map(([i, p]) => `(${nd('i')} === '${i}' && ${od('c')} - ${nd('c')} === ${p})`).join(' || ') + ')';
+  const need = i => { const c = i.startsWith('car_') && CARS.find(x => 'car_' + x.id === i); const r = c ? clsOf(c).r || 0 : 0; return r ? ` && root.child('rk').child($uid).child('r').val() >= ${r * TIER_W}` : ''; };
+  const tune = window.Tuning ? Tuning.ruleItems() : [];
+  const priceOk = '(' + items.map(([i, p]) => `(${nd('i')} === '${i}' && ${od('c')} - ${nd('c')} === ${p}${need(i)})`).concat(tune.map(([rx, p]) => `(${nd('i')}.matches(/^${rx}$/) && ${od('c')} - ${nd('c')} === ${p})`)).join(' || ') + ')';
   const init = `(!data.exists() && ${nd('k')} === 'init' && ${nd('c')} === ${WELCOME} && ${nd('e')} === 0 && ${nd('w')} === 0 && ${nd('s')} === now)`;
   const earnR = `(data.exists() && ${nd('k')} === 'earn' && ${nd('e')} === now && now >= ${od('e')} + ${EARN_GAP} && ${nd('c')} > ${od('c')} && ${nd('c')} - ${od('c')} <= ${EARN_MAX} && ${nd('w')} <= ${DAY_MAX} && ((now < ${od('s')} + 86400000 && ${nd('s')} === ${od('s')} && ${nd('w')} === ${od('w')} + ${nd('c')} - ${od('c')}) || (now >= ${od('s')} + 86400000 && ${nd('s')} === now && ${nd('w')} === ${nd('c')} - ${od('c')})))`;
   const buyR = `(data.exists() && ${nd('k')} === 'buy' && ${nd('e')} === ${od('e')} && ${nd('s')} === ${od('s')} && ${nd('w')} === ${od('w')} && newData.child('i').isString() && newData.parent().parent().child('inv').child($uid).child(${nd('i')}).val() === true && !root.child('inv').child($uid).child(${nd('i')}).exists() && ${priceOk})`;
   const wal = { $uid: { '.read': 'auth != null && auth.uid === $uid', '.write': 'auth != null && auth.uid === $uid && newData.exists()',
     '.validate': `newData.hasChildren(['c','e','w','s','k']) && ${nd('c')} >= 0 && (${init} || ${earnR} || ${buyR})`,
     c: { '.validate': 'newData.isNumber() && newData.val() % 1 === 0' }, e: { '.validate': 'newData.isNumber()' }, w: { '.validate': 'newData.isNumber()' }, s: { '.validate': 'newData.isNumber()' },
-    k: { '.validate': 'newData.isString()' }, i: { '.validate': `newData.isString() && newData.val().matches(/^(${items.map(x => x[0]).join('|')})$/)` }, $other: { '.validate': false } } };
+    k: { '.validate': 'newData.isString()' }, i: { '.validate': `newData.isString() && newData.val().matches(/^(${items.map(x => x[0]).concat(tune.map(x => x[0])).join('|')})$/)` }, $other: { '.validate': false } } };
   const inv = { $uid: { '.read': 'auth != null && auth.uid === $uid', $item: { '.write': 'auth != null && auth.uid === $uid && newData.exists() && !data.exists()',
     '.validate': `newData.val() === true && newData.parent().parent().parent().child('wal').child($uid).child('k').val() === 'buy' && newData.parent().parent().parent().child('wal').child($uid).child('i').val() === $item` } } };
   const rk = { '.read': true, '.indexOn': ['r'], $uid: { '.write': 'auth != null && auth.uid === $uid && newData.exists()',
@@ -633,11 +653,11 @@ function rules() {
     r: { '.validate': 'newData.isNumber() && newData.val() >= 0 && newData.val() % 1 === 0' }, g: { '.validate': 'newData.isNumber()' }, e: { '.validate': 'newData.isNumber()' },
     n: { '.validate': 'newData.isString() && newData.val().length >= 2 && newData.val().length <= 16' }, $other: { '.validate': false } } };
   const mm = { '.read': true, $q: { '.indexOn': ['t'], $uid: { '.write': 'auth != null && auth.uid === $uid',
-    '.validate': `$q.matches(/^[ru]_(${MODES.map(m => m.id).join('|')})$/) && newData.hasChildren(['c','r','n','t']) && ${nd('t')} === now`,
+    '.validate': `$q.matches(/^[ru]_(${MODES.map(m => m.id).join('|')})(_[a-z0-9]{1,8})?$/) && newData.hasChildren(['c','r','n','t']) && ${nd('t')} === now`,
     c: { '.validate': 'newData.isString() && newData.val().matches(/^[A-Z0-9]{4}$/)' }, r: { '.validate': 'newData.isNumber()' }, n: { '.validate': 'newData.isNumber() && newData.val() >= 1 && newData.val() <= 8' }, t: { '.validate': 'newData.isNumber()' }, $other: { '.validate': false } } } };
   return JSON.stringify({ rules: Object.assign({}, base, { wal, inv, rk, mm }) }, null, 1);
 }
-window.ECO = { W, R, rules, openShop, earn, buy, owns, carPrice, tierOf, AURAS, M };
+window.ECO = { W, R, rules, openShop, earn, buy, owns, carPrice, tierOf, AURAS, M, rankOk, clsLocked, TIERS };
 
 // démarrage : écran d'accueil
 G.show('sHome'); refresh(); loadRemote(); loadRank();

@@ -65,6 +65,7 @@ function carParams(spec) {
     CdA: spec.CdA ? spec.CdA : st === 'super' || st === 'gt' ? 0.66 : rally ? 0.8 : 0.72,
     ClA: st === 'super' ? 0.95 : st === 'gt' ? 0.5 : spec.wing > 1 ? 0.45 : spec.wing ? 0.25 : 0.12
   };
+  if (spec.tuneP) spec.tuneP(P); /*TUNE-P*/ // pièces de tuning (tuning.js)
   return P;
 }
 
@@ -108,6 +109,7 @@ class Car {
     const yb = 0.35 - P.h; this.solidPts = [];
     for (const [sx, sz] of [[-1, -1], [1, -1], [-1, 1], [1, 1], [0, 1], [0, -1], [1, 0], [-1, 0], [0.5, 1], [-0.5, 1]]) this.solidPts.push(v3(sx * P.W / 2, yb, sz * P.L / 2 * 0.97));
     this.tmp = { a: v3(), b: v3(), c: v3(), d: v3(), e: v3(), f: v3(), g: v3(), h: v3() };
+    if (spec.tuneC) spec.tuneC(this); /*TUNE-C*/
     this.place(0, 0, 0, 0);
   }
   fullTorque(rpm) { // couple pleine charge à la roue d'entrée de boîte (Nm)
@@ -229,7 +231,7 @@ class Car {
       wh.kappa = clamp(wh.kappa, -1.5, 3); wh.ta = clamp(wh.ta, -3, 3);
       // ---- pneu : adhérence selon la surface, la charge (donc le poids et les transferts), la largeur et la température ----
       const dirtCar = g.dirt ? this.spec.dirt : 1, Fzr = clamp(Fs / wh.Fz0, 0.15, 3);
-      let mu = this.TMU * g.mu * this.spec.grip * dirtCar * Math.pow(Fzr, LS_EXP - 1) * wh.tg;
+      let mu = this.TMU * g.mu * this.spec.grip * dirtCar * Math.pow(Fzr, LS_EXP - 1) * wh.tg * (typeof window !== 'undefined' && window.__wetMu ? window.__wetMu[g.dirt ? 1 : 0] : 1); /*DECOR-METEO*/
       if (!wh.front) mu *= this.rearGrip * this.rLd;
       // pic : ~7,5° et ~10 % de glissement sur le dur, bien plus tard sur terre/sable (le pneu laboure) ; un flanc haut est plus progressif
       const kpk = 0.1 * g.pk, apk = 0.13 * g.pa * wh.pa * (wh.front ? 1 : this.rearStiffE) * (0.85 + 0.15 * Math.sqrt(Fzr));

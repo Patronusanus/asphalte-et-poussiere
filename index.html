@@ -186,6 +186,7 @@ body[data-view=race] #lobbyTag{display:none}
     <h2 class="ttl">Choisis la carte</h2>
     <div class="list" id="mapList"></div>
     <p id="vegCredit" class="tag" style="font-size:10px;opacity:.5;margin-top:4px;line-height:1.3"></p><script>addEventListener("load",()=>{const e=document.getElementById("vegCredit");if(e&&window.Veg)e.textContent="Végétation : "+Veg.creditsText();});</script>
+    <p id="decorCredit" class="tag" style="font-size:10px;opacity:.5;margin-top:2px;line-height:1.3"></p><script>addEventListener("load",()=>{const e=document.getElementById("decorCredit");if(e&&window.Decor)e.textContent=Decor.creditsText();});</script><!--DECOR-METEO-->
     <div class="spacer"></div>
     <div class="row"><button data-back="sMain">Retour</button></div>
   </div>
@@ -313,6 +314,7 @@ body[data-view=race] #lobbyTag{display:none}
 <script src="chargement.js"></script>
 <script src="lobby.js"></script>
 <script src="vegetation.js"></script>
+<script src="decor-tex.js"></script><script src="decor.js"></script><script src="meteo.js"></script><!--DECOR-METEO-->
 <script src="game.js"></script>
 <script src="livre.js"></script>
 <script src="leaderboard.js"></script>
@@ -320,5 +322,8 @@ body[data-view=race] #lobbyTag{display:none}
 <script src="p2p.js"></script>
 <script src="net.js"></script>
 <script src="eco.js"></script>
+<script src="tuning.js"></script>
+<script src="atelier.js"></script>
+<script src="apercu.js"></script>
 </body>
 </html>

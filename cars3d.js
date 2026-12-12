@@ -412,6 +412,28 @@ const GLB = {
   boreal: { t: "Mitsubishi Lancer Evolution IX", a: "Benit Kibabu", u: 'ee88ad9414884bdabaf0658943ac339b', l: 'CC BY 4.0', p: 1 },
   sable: { t: "Peugeot 205 Turbo 16 Rally Raid", a: "Dani Satellite", u: '615aa16e2f1946f48bc3aca64e97b618', l: 'CC BY 4.0', p: 0 },
   taiga: { t: "Lancia Delta HF Integrale evo 2", a: "TARANTULA", u: '85614131e0dc4613a948472aaa935fc7', l: 'CC BY 4.0', p: 1 },
+  /*CLS-GLB*/
+  r106: { t: "Peugeot 106 Rallye", a: "Ricy", u: '30aac6cc818745878a5b5a0054264c5b', l: 'CC BY 4.0', p: 1 },
+  celica: { t: "Toyota Celica ST205 GT4", a: "Daewoo123", u: 'af4fec1626f047339857d98b4f0f7273', l: 'CC BY 4.0', p: 1 },
+  impreza: { t: "98' Subaru Impreza 22B STi (Subaru Rally Livery)", a: "ashminggu", u: '5a134fe54c3140b093c0660e63f0880e', l: 'CC BY 4.0', p: 0 },
+  quattro: { t: "Audi Quattro S1", a: "TonyWony", u: '402697365eaa41a68a543b71d0e0bfa8', l: 'CC BY 4.0', p: 0 },
+  stratos: { t: "Lancia Stratos HF - Rally - Alitalia Livery", a: "James Slater", u: '76dfbe905346419d817fa03d1e46e547', l: 'CC BY 4.0', p: 0 },
+  e36: { t: "BMW E36 M3", a: "Martin Trafas", u: '762b90efd3dc413cb61c3e3c8097b8ac', l: 'CC BY 4.0', p: 1 },
+  cayman: { t: "Porche 718 Cayman GT4 (Unrigged)", a: "TorresVisuals", u: '7fed4bf5dedb4cc9bdef5f487a455abe', l: 'CC BY 4.0', p: 1 },
+  nsx: { t: "Honda NSX 1990", a: "Lexyc16", u: '1cc15628a00a4739a6b6c01128927c8d', l: 'CC BY 4.0', p: 1 },
+  corvette: { t: "Chevrolet Corvette (C7)", a: "Martin Trafas", u: '2b509d1bce104224b147c81757f6f43a', l: 'CC BY 4.0', p: 1 },
+  r8lms: { t: "Audi R8 Lms 2016", a: "MR.RIP", u: '68e525eb6e3c4476b09da2c498afb81b', l: 'CC BY 4.0', p: 1 },
+  hgt3: { t: "Lamborghini Huracan GT3 - Squadra Corse SDC", a: "SDC PERFORMANCE™️", u: '648132e9899844c69b89afb1f1585353', l: 'CC BY 4.0', p: 0 },
+  s14: { t: "Nissan 200SX Silvia S14", a: "Lexyc16", u: 'f2a917a924734a89a020e7f970e55e7c', l: 'CC BY 4.0', p: 1 },
+  rx8: { t: "Mazda RX8", a: "yoshipicture", u: '6c4dec575a814b1a87f484527b0ec1f1', l: 'CC BY 4.0', p: 1 },
+  onesixty: { t: "Nissan 180sx v1", a: "autoNgraphic", u: 'b37cea6e8a864a2aa602934ddb0e6ff0', l: 'CC BY 4.0', p: 0 },
+  chaser: { t: "Toyota Chaser TourerV", a: "Swiss_Fox", u: 'ecc85a571cb64a2f94b77fae1d975b64', l: 'CC BY 4.0', p: 0 },
+  s15: { t: "Nissan Silvia S15 Custom", a: "Socksthecat", u: '2c3481e502c24d818d23a5eb2be8dac9', l: 'CC BY 4.0', p: 0 },
+  eg6: { t: "1991 Honda Civic EG6", a: "rifdanzz", u: 'f81da34570b145deb463fa091604d251', l: 'CC BY 4.0', p: 1 },
+  db8: { t: "Honda Integra Type-R DB8", a: "Lexyc16", u: 'c592bf582a1b430daaef753418fab22f', l: 'CC BY 4.0', p: 1 },
+  s2000: { t: "Honda S2000", a: "LePoint_BAT", u: 'd9c29f53d41c42548673fd54650d22ca', l: 'CC BY 4.0', p: 1 },
+  fc: { t: "Mazda RX-7 FC", a: "Lexyc16", u: '8ac0df459f514950ab83ac37109a06ab', l: 'CC BY 4.0', p: 1 },
+  r32: { t: "Nissan Skyline R32 GT-R", a: "Lexyc16", u: '8810e677eca543a6b840cf67dd064aa4', l: 'CC BY 4.0', p: 1 },
 };
 const GLB_BASE = window.CAR_GLB_BASE || 'cars/';
 const glbCache = {};

@@ -52,9 +52,9 @@ window.GAME_DATA = (function () {
       shape: { L: 4.2, W: 1.66, nose: 0.66, belt: 0.92, roof: 1.33, ws0: 0.6, ws1: 0.1, r1: -0.75, rb: -1.6, tail: 0.92, fastback: 0.5 }, box: 0.85, lights: 'popup', tails: 'bar',
       desc: 'Le petit coupé carré à phares escamotables en robe « panda » noir et blanc, 4 cylindres 20 soupapes qui chante jusqu\'à 8000 tr/min. Léger, joueur, imbattable en descente quand on sait le placer.' },
     // ---------- RALLYE ----------
-    { id: 'lionne', shiftTime: 0.05, engineType: 'i4hi', turbo: false, cat: 'rally', name: 'Lionne S-16 Maxi Kit', hp: 282, kg: 960, drive: 'FWD', grip: 1.04, dirt: 0.95, lock: 0.62, wb: 2.58, style: 'rally', wing: 1, color: '#ffffff', redline: 9000,
-      shape: { L: 4.03, W: 1.9, roof: 1.38 }, box: 0.6, flare: 0.1, lights: 'slim', tails: 'box',
-      desc: 'Kit car française des années 90 : compacte traction aux ailes très élargies, 2 litres atmosphérique à 9000 tr/min et boîte séquentielle. Une furie sur l\'asphalte.' },
+    { id: 'lionne', shiftTime: 0.05, engineType: 'i4hi', turbo: false, cat: 'street', name: 'Lionne 4-06 Supertourisme', hp: 282, kg: 960, drive: 'FWD', grip: 1.04, dirt: 0.95, lock: 0.62, wb: 2.58, style: 'sedan', wing: 1, color: '#ffffff', redline: 9000,
+      shape: { L: 4.6, W: 1.8, roof: 1.36 }, box: 0.4, flare: 0.06, lights: 'slim', tails: 'box',
+      desc: 'Berline française de Supertourisme de la fin des années 90 : 2 litres atmosphérique à 9000 tr/min, boîte séquentielle, traction affûtée et caisse abaissée. Elle a dominé les championnats de tourisme.' },
     { id: 'granit', lag: 0.7, shiftTime: 0.06, engineType: 'i4', turbo: true, cat: 'rally', name: 'Granit R5 Fiesto', hp: 290, kg: 1230, drive: 'AWD', grip: 1.0, dirt: 1.0, lock: 0.66, wb: 2.49, style: 'rally', wing: 2, color: '#ffffff', redline: 7500,
       flare: 0.05, lights: 'slim', tails: 'tall',
       desc: 'Citadine de rallye R5 moderne, 4 roues motrices : la référence sur la terre et le gravier.' },
@@ -67,6 +67,95 @@ window.GAME_DATA = (function () {
     { id: 'taiga', lag: 1.2, engineType: 'i4', turbo: true, cat: 'rally', name: 'Taïga HF Évoluzione', hp: 300, kg: 1300, drive: 'AWD', grip: 1.0, dirt: 0.98, lock: 0.64, wb: 2.48, style: 'rally', wing: 1, color: '#c62828', redline: 7000,
       shape: { L: 3.9, W: 1.76, roof: 1.4 }, box: 0.95, flare: 0.07, lights: 'quad', tails: 'box',
       desc: 'Compacte italienne carrée aux ailes élargies, quatre phares ronds, championne du monde en série.' },
+    // ---------- NOUVELLES VOITURES (2026-12-12, modèles Sketchfab CC BY) /*CLS-CARS*/ ----------
+    // RALLYE
+    { id: 'r106', cat: 'rally', cls: 'n', engineType: 'i4hi', turbo: false, name: 'Lionne 1-06 Rallye', hp: 125, kg: 870, drive: 'FWD', grip: 1.0, dirt: 0.92, lock: 0.64, wb: 2.385, style: 'rally', wing: 0, color: '#f2f2f2', redline: 7200, idle: 950,
+      torque: 152, torqueRpm: 4800, powerRpm: 6800, gears: [3.42, 2.12, 1.55, 1.21, 0.97], final: 4.43, revRatio: 3.33, tire: '185/65R15', fw: 0.63, cgH: 0.5, track: 1.4, CdA: 0.66, Lm: 3.68, Wm: 1.6,
+      shape: { L: 3.68, W: 1.6, roof: 1.37 }, box: 0.5, lights: 'slim', tails: 'box',
+      desc: 'La petite bombe française de la fin des années 90 : 1.6 atmosphérique, 870 kg et un train avant qui ne lâche rien. La voiture de tous les débuts en rallye Groupe N.' },
+    { id: 'celica', cat: 'rally', cls: 'a', lag: 1.1, shiftTime: 0.08, engineType: 'i4', turbo: true, name: 'Céleste GT-4 ST-205', hp: 299, kg: 1210, drive: 'AWD', grip: 1.0, dirt: 1.0, lock: 0.64, wb: 2.54, style: 'rally', wing: 1, color: '#e8e8e8', redline: 7500, idle: 1100,
+      torque: 480, torqueRpm: 4000, powerRpm: 6000, gears: [2.8, 2.0, 1.6, 1.3, 1.1, 0.94], final: 4.1, revRatio: 3.0, tire: '205/65R15', fw: 0.58, cgH: 0.5, track: 1.5, CdA: 0.78, Lm: 4.42, Wm: 1.75, split: 0.45,
+      shape: { L: 4.42, roof: 1.3 }, box: 0.3, flare: 0.04, lights: 'round', tails: 'bar',
+      desc: 'Coupé japonais 4x4 turbo des années 90, championne du monde Groupe A : stable, rapide, presque trop sage jusqu’à ce que le turbo souffle.' },
+    { id: 'impreza', cat: 'rally', cls: 'a', lag: 1.0, shiftTime: 0.08, engineType: 'flat6', turbo: true, name: 'Pléiade WRX 22-B', hp: 300, kg: 1230, drive: 'AWD', grip: 1.0, dirt: 1.02, lock: 0.64, wb: 2.52, style: 'rallysedan', wing: 2, color: '#1d4fb8', redline: 7000, idle: 1000,
+      torque: 470, torqueRpm: 4000, powerRpm: 5800, gears: [2.9, 2.0, 1.6, 1.3, 1.1, 0.94], final: 4.4, revRatio: 3.0, tire: '205/65R15', fw: 0.57, cgH: 0.5, track: 1.5, CdA: 0.8, Lm: 4.34, Wm: 1.77, split: 0.45,
+      shape: { L: 4.34 }, box: 0.55, flare: 0.06, lights: 'square', tails: 'box', scoop: 1,
+      desc: 'La berline bleue au boxer turbo qui a fait trembler les spéciales de la fin des années 90. Le bruit du flat-4 au rupteur est une signature.' },
+    { id: 'quattro', cat: 'rally', cls: 'b', lag: 1.6, shiftTime: 0.14, engineType: 'i6', turbo: true, name: 'Quadra S1 Évolution 2', hp: 470, kg: 1090, drive: 'AWD', grip: 0.98, dirt: 1.0, lock: 0.66, wb: 2.22, style: 'rally', wing: 2, color: '#f2f2f2', redline: 8000, idle: 1200,
+      torque: 590, torqueRpm: 5000, powerRpm: 7500, gears: [2.86, 1.95, 1.43, 1.13, 0.92], final: 4.4, revRatio: 3.0, tire: '235/45R16', fw: 0.6, cgH: 0.5, track: 1.5, CdA: 0.86, Lm: 4.16, Wm: 1.86, split: 0.5,
+      shape: { L: 4.16, W: 1.86, roof: 1.35 }, box: 0.9, flare: 0.08, lights: 'square', tails: 'box',
+      desc: 'Le monstre Groupe B à empattement raccourci, cinq cylindres turbo et ailerons de partout. Énorme lag puis une poussée brutale : on le pilote au frein gauche.' },
+    { id: 'stratos', cat: 'rally', cls: 'b', shiftTime: 0.12, engineType: 'v6', turbo: false, name: 'Stratège HF Groupe 4', hp: 280, kg: 980, drive: 'RWD', grip: 1.0, dirt: 0.92, lock: 0.68, wb: 2.18, style: 'mid', wing: 1, color: '#f2f2f2', redline: 8000, idle: 1000,
+      torque: 265, torqueRpm: 6500, powerRpm: 7800, gears: [2.31, 1.67, 1.25, 1.0, 0.82], final: 4.7, revRatio: 3.0, tire: '225/50R15', fw: 0.42, cgH: 0.45, track: 1.43, CdA: 0.78, Lm: 3.71, Wm: 1.75,
+      shape: { L: 3.71, W: 1.75, roof: 1.11 }, box: 0.6, flare: 0.05, lights: 'popup', tails: 'round2',
+      desc: 'La berlinette en coin, V6 central et empattement minuscule : elle tourne sur elle-même au moindre lever de pied. Une légende des années 70 encore engagée en Groupe B.' },
+    // COURSE
+    { id: 'e36', cat: 'street', cls: 'st', shiftTime: 0.1, engineType: 'i6', turbo: false, name: 'Mirage E-36 Tourisme', hp: 321, kg: 1300, drive: 'RWD', grip: 1.06, dirt: 0.72, lock: 0.62, wb: 2.71, style: 'sedan', wing: 1, color: '#d9d9d9', redline: 7600, idle: 850,
+      torque: 350, torqueRpm: 3250, powerRpm: 7400, gears: [4.23, 2.51, 1.67, 1.23, 1.0, 0.83], final: 3.23, revRatio: 3.68, tireF: '225/45R17', tire: '245/40R17', fw: 0.51, cgH: 0.47, track: 1.45, CdA: 0.68, Lm: 4.43, Wm: 1.71,
+      shape: { L: 4.43, W: 1.71, roof: 1.33 }, box: 0.5, lights: 'quad', tails: 'box',
+      desc: 'Le coupé allemand des années 90 et son six cylindres en ligne atmosphérique, préparé tourisme : équilibré, précis, il pardonne peu mais récompense beaucoup.' },
+    { id: 'cayman', cat: 'street', cls: 'gt4', shiftTime: 0.09, engineType: 'flat6', turbo: false, name: 'Lynx Kaïman GT-4', hp: 420, kg: 1420, drive: 'RWD', grip: 1.12, dirt: 0.72, lock: 0.6, wb: 2.48, style: 'mid', wing: 1, color: '#c9ccd2', redline: 8000, idle: 900,
+      torque: 420, torqueRpm: 5000, powerRpm: 7600, gears: [3.31, 1.95, 1.41, 1.13, 0.95, 0.81], final: 3.89, revRatio: 3.0, tireF: '245/35R20', tire: '295/30R20', fw: 0.45, cgH: 0.45, track: 1.54, CdA: 0.7, Lm: 4.46, Wm: 1.8,
+      shape: { L: 4.46, W: 1.8, roof: 1.2 }, box: 0.2, lights: 'slim', tails: 'bar', vents: 1,
+      desc: 'Coupé allemand à moteur central, flat-six atmo de 4 litres et aileron fixe : la référence GT4, d’une précision chirurgicale.' },
+    { id: 'nsx', cat: 'street', cls: 'gt4', shiftTime: 0.15, engineType: 'v6', turbo: false, name: 'Nexus NS-1 1990', hp: 274, kg: 1370, drive: 'RWD', grip: 1.08, dirt: 0.72, lock: 0.62, wb: 2.53, style: 'mid', wing: 0, color: '#e8e8e8', redline: 8000, idle: 850,
+      torque: 285, torqueRpm: 5400, powerRpm: 7300, gears: [3.07, 1.77, 1.24, 0.97, 0.78], final: 4.06, revRatio: 2.9, tireF: '205/50R15', tire: '225/50R16', fw: 0.42, cgH: 0.45, track: 1.51, CdA: 0.62, Lm: 4.43, Wm: 1.81,
+      shape: { L: 4.43, W: 1.81, roof: 1.17 }, box: 0.3, lights: 'popup', tails: 'bar',
+      desc: 'La supercar japonaise en aluminium des années 90, V6 à distribution variable et cockpit de chasseur. Mise au point par un champion du monde : un équilibre parfait.' },
+    { id: 'corvette', cat: 'street', cls: 'gt4', shiftTime: 0.12, engineType: 'v8', turbo: false, name: 'Vortex Stingrae C-7', hp: 460, kg: 1500, drive: 'RWD', grip: 1.1, dirt: 0.7, lock: 0.6, wb: 2.71, style: 'gt', wing: 0, color: '#1b5f8f', redline: 6600, idle: 700,
+      torque: 630, torqueRpm: 4600, powerRpm: 6000, gears: [2.97, 2.07, 1.43, 1.0, 0.71, 0.57, 0.48], final: 3.42, revRatio: 2.88, tireF: '245/40R18', tire: '285/35R19', fw: 0.5, cgH: 0.47, track: 1.57, CdA: 0.7, Lm: 4.49, Wm: 1.88,
+      shape: { L: 4.49, W: 1.88, roof: 1.23 }, box: 0.3, lights: 'slim', tails: 'bar',
+      desc: 'Le coupé américain à long capot et V8 culbuté de 6,2 litres : un couple de camion dans un châssis de sportive.' },
+    { id: 'r8lms', cat: 'street', cls: 'gt3', shiftTime: 0.05, engineType: 'v10', turbo: false, name: 'Quadra R-10 LMS GT3', hp: 585, kg: 1235, drive: 'RWD', grip: 1.2, dirt: 0.68, lock: 0.58, wb: 2.65, style: 'super', wing: 2, color: '#f2f2f2', redline: 8500, idle: 1100,
+      torque: 550, torqueRpm: 6500, powerRpm: 8000, gears: [3.0, 2.1, 1.65, 1.33, 1.12, 0.97], final: 3.5, revRatio: 3.0, tireF: '305/30R18', tire: '325/30R18', fw: 0.42, cgH: 0.4, track: 1.68, CdA: 0.78, Lm: 4.58, Wm: 1.99,
+      shape: { L: 4.58, W: 1.99 }, box: 0.55, flare: 0.08, lights: 'hex', tails: 'bar', vents: 1,
+      desc: 'Voiture de course GT3 pure : V10 atmosphérique, boîte séquentielle, gros aileron et appui aérodynamique. Elle colle à la route au-delà de 150 km/h.' },
+    { id: 'hgt3', cat: 'street', cls: 'gt3', shiftTime: 0.05, engineType: 'v10', turbo: false, name: 'Furia GT3 Squadra', hp: 585, kg: 1240, drive: 'RWD', grip: 1.2, dirt: 0.68, lock: 0.58, wb: 2.62, style: 'super', wing: 2, color: '#62c22a', redline: 8500, idle: 1100,
+      torque: 565, torqueRpm: 6500, powerRpm: 8000, gears: [3.0, 2.1, 1.65, 1.33, 1.12, 0.97], final: 3.5, revRatio: 3.0, tireF: '305/30R18', tire: '325/30R18', fw: 0.43, cgH: 0.4, track: 1.7, CdA: 0.8, Lm: 4.55, Wm: 2.05,
+      shape: { L: 4.55, W: 2.05 }, box: 0.55, flare: 0.1, lights: 'hex', tails: 'bar', vents: 1,
+      desc: 'La supercar italienne passée à la moulinette GT3 : diffuseur géant, aileron col de cygne et V10 hurlant. Une arme sur circuit.' },
+    // DRIFT
+    { id: 's14', cat: 'drift', cls: 'proam', lag: 1.1, engineType: 'i4', turbo: true, name: 'Kaze S-14 Kouki', hp: 220, kg: 1240, drive: 'RWD', grip: 0.98, dirt: 0.75, lock: 0.74, wb: 2.525, style: 'coupe', wing: 1, color: '#bfbfbf', redline: 7200, idle: 800,
+      torque: 290, torqueRpm: 4400, powerRpm: 6200, gears: [3.32, 1.9, 1.31, 1.0, 0.76], final: 4.08, revRatio: 3.38, tire: '205/55R16', fw: 0.55, cgH: 0.48, track: 1.48, CdA: 0.62, Lm: 4.5, Wm: 1.73,
+      shape: { L: 4.5, roof: 1.29 }, box: 0.3, lights: 'slim', tails: 'bar',
+      desc: 'Le coupé japonais 2 litres turbo des années 90 aux phares en amande : facile à mettre en travers, parfait pour débuter en compétition.' },
+    { id: 'rx8', cat: 'drift', cls: 'proam', engineType: 'rotary', turbo: false, name: 'Kitsune RX-8 Renesis', hp: 231, kg: 1310, drive: 'RWD', grip: 1.0, dirt: 0.74, lock: 0.74, wb: 2.7, style: 'coupe', wing: 0, color: '#c81818', redline: 9000, idle: 900,
+      torque: 211, torqueRpm: 5500, powerRpm: 8200, gears: [3.76, 2.27, 1.65, 1.19, 1.0, 0.84], final: 4.44, revRatio: 3.6, tire: '225/45R18', fw: 0.5, cgH: 0.46, track: 1.5, CdA: 0.66, Lm: 4.43, Wm: 1.77,
+      shape: { L: 4.43, W: 1.77, roof: 1.34 }, box: 0.2, lights: 'slim', tails: 'round2',
+      desc: 'Le coupé à quatre portes et moteur rotatif atmosphérique qui hurle à 9000 tr/min. Équilibre 50/50 : il glisse comme il respire.' },
+    { id: 'onesixty', cat: 'drift', cls: 'pro2', lag: 1.3, engineType: 'i4', turbo: true, name: 'Kaze One-Eighty Type X', hp: 300, kg: 1200, drive: 'RWD', grip: 1.0, dirt: 0.74, lock: 0.78, wb: 2.475, style: 'coupe', wing: 2, color: '#1c1c1c', redline: 7500, idle: 850,
+      torque: 380, torqueRpm: 5000, powerRpm: 6800, gears: [3.32, 1.9, 1.31, 1.0, 0.76], final: 4.08, revRatio: 3.38, tireF: '225/45R17', tire: '235/45R17', fw: 0.54, cgH: 0.47, track: 1.47, CdA: 0.64, Lm: 4.54, Wm: 1.69,
+      shape: { L: 4.54, nose: 0.6, roof: 1.29, fastback: 0.7 }, box: 0.35, lights: 'popup', tails: 'bar',
+      desc: 'Fastback à phares escamotables préparé drift : gros turbo, angle de braquage augmenté, aileron. Le classique des compétitions de glisse.' },
+    { id: 'chaser', cat: 'drift', cls: 'pro2', lag: 1.2, engineType: 'i6', turbo: true, name: 'Chasseur JZ-100 Tourer', hp: 380, kg: 1450, drive: 'RWD', grip: 1.0, dirt: 0.72, lock: 0.76, wb: 2.73, style: 'sedan', wing: 1, color: '#1f5a2a', redline: 7200, idle: 750,
+      torque: 480, torqueRpm: 4000, powerRpm: 6400, gears: [3.25, 1.96, 1.31, 1.0, 0.75], final: 3.92, revRatio: 3.15, tireF: '225/45R17', tire: '245/40R17', fw: 0.53, cgH: 0.5, track: 1.5, CdA: 0.66, Lm: 4.72, Wm: 1.75,
+      shape: { L: 4.72, W: 1.75, roof: 1.4 }, box: 0.6, lights: 'slim', tails: 'box',
+      desc: 'La grande berline japonaise et son six en ligne biturbo indestructible : longue, lourde, et donc magnifique en dérive à haute vitesse.' },
+    { id: 's15', cat: 'drift', cls: 'pro', lag: 1.4, engineType: 'i4', turbo: true, name: 'Kaze S-15 Spec-R Widebody', hp: 450, kg: 1250, drive: 'RWD', grip: 1.04, dirt: 0.72, lock: 0.82, wb: 2.525, style: 'coupe', wing: 2, color: '#b31414', redline: 8000, idle: 900,
+      torque: 520, torqueRpm: 5500, powerRpm: 7200, gears: [3.32, 1.9, 1.31, 1.0, 0.76], final: 4.11, revRatio: 3.38, tireF: '255/40R17', tire: '265/35R18', fw: 0.54, cgH: 0.45, track: 1.56, CdA: 0.7, Lm: 4.45, Wm: 1.85,
+      shape: { L: 4.45, W: 1.85, roof: 1.27 }, box: 0.3, flare: 0.1, lights: 'slim', tails: 'bar',
+      desc: 'Le dernier coupé de la lignée, en kit large, aileron GT et 450 ch : une voiture de drift professionnelle, angle de braquage énorme.' },
+    // TOUGE
+    { id: 'eg6', cat: 'touge', cls: 'st5', engineType: 'i4hi', turbo: false, name: 'Tengu EG-6 SiR', hp: 170, kg: 1050, drive: 'FWD', grip: 1.02, dirt: 0.78, lock: 0.64, wb: 2.57, style: 'hatch', wing: 0, color: '#e5d21b', redline: 8200, idle: 850,
+      torque: 157, torqueRpm: 7000, powerRpm: 7800, gears: [3.23, 2.1, 1.46, 1.1, 0.85], final: 4.4, revRatio: 3.0, tire: '185/60R14', fw: 0.62, cgH: 0.48, track: 1.47, CdA: 0.62, Lm: 4.07, Wm: 1.69,
+      shape: { L: 4.07, W: 1.69, roof: 1.33 }, box: 0.3, lights: 'slim', tails: 'box',
+      desc: 'La petite compacte japonaise du début des années 90 au 1.6 VTEC : légère, nerveuse, elle vit au-dessus de 6000 tr/min.' },
+    { id: 'db8', cat: 'touge', cls: 'st4', engineType: 'i4hi', turbo: false, name: 'Tengu Intégra-R DB-8', hp: 200, kg: 1100, drive: 'FWD', grip: 1.06, dirt: 0.78, lock: 0.63, wb: 2.57, style: 'sedan', wing: 1, color: '#f2f2f2', redline: 8600, idle: 850,
+      torque: 188, torqueRpm: 7500, powerRpm: 8000, gears: [3.23, 2.1, 1.58, 1.21, 0.94], final: 4.4, revRatio: 3.0, tire: '195/55R15', fw: 0.62, cgH: 0.48, track: 1.48, CdA: 0.62, Lm: 4.52, Wm: 1.7,
+      shape: { L: 4.52, W: 1.7, roof: 1.34 }, box: 0.3, lights: 'quad', tails: 'bar',
+      desc: 'La berline Type R allégée à la main, 1.8 VTEC à 8600 tr/min et autobloquant : sans doute la meilleure traction de son époque.' },
+    { id: 's2000', cat: 'touge', cls: 'st4', engineType: 'i4hi', turbo: false, name: 'Tengu S-2000 AP-1', hp: 250, kg: 1250, drive: 'RWD', grip: 1.06, dirt: 0.74, lock: 0.64, wb: 2.4, style: 'roadster', wing: 0, color: '#1d3fd8', redline: 9000, idle: 900,
+      torque: 218, torqueRpm: 7500, powerRpm: 8300, gears: [3.13, 2.05, 1.48, 1.16, 0.97, 0.81], final: 4.1, revRatio: 2.8, tireF: '205/55R16', tire: '225/50R16', fw: 0.5, cgH: 0.45, track: 1.47, CdA: 0.68, Lm: 4.14, Wm: 1.75,
+      shape: { L: 4.14, W: 1.75 }, box: 0.2, lights: 'slim', tails: 'bar',
+      desc: 'Le roadster japonais au 2 litres atmosphérique de 250 ch qui prend 9000 tr/min. Propulsion vive : l’arrière se place au moindre écart.' },
+    { id: 'fc', cat: 'touge', cls: 'st3', lag: 1.1, engineType: 'rotary', turbo: true, name: 'Kitsune FC-3S Turbo', hp: 205, kg: 1300, drive: 'RWD', grip: 1.02, dirt: 0.74, lock: 0.66, wb: 2.43, style: 'coupe', wing: 0, color: '#e6e6e6', redline: 7000, idle: 850,
+      torque: 270, torqueRpm: 3500, powerRpm: 6500, gears: [3.48, 2.02, 1.39, 1.0, 0.72], final: 4.1, revRatio: 3.4, tire: '205/60R15', fw: 0.5, cgH: 0.47, track: 1.45, CdA: 0.64, Lm: 4.31, Wm: 1.69,
+      shape: { L: 4.31, W: 1.69, roof: 1.27, fastback: 0.7 }, box: 0.5, lights: 'popup', tails: 'bar',
+      desc: 'Le coupé rotatif turbo des années 80 aux phares escamotables : moins connu que son successeur, mais redoutable une fois réglé.' },
+    { id: 'r32', cat: 'touge', cls: 'st1', lag: 1.0, shiftTime: 0.15, engineType: 'i6', turbo: true, name: 'Strada R-32 GT-R', hp: 280, kg: 1430, drive: 'AWD', grip: 1.08, dirt: 0.82, lock: 0.62, wb: 2.615, style: 'coupe', wing: 1, color: '#2b2d31', redline: 8000, idle: 900,
+      torque: 353, torqueRpm: 4400, powerRpm: 6800, gears: [3.21, 1.93, 1.3, 1.0, 0.75], final: 4.11, revRatio: 3.38, tire: '225/50R16', fw: 0.59, cgH: 0.49, track: 1.48, CdA: 0.66, Lm: 4.55, Wm: 1.75, split: 0.2,
+      shape: { L: 4.55, W: 1.75, roof: 1.34 }, box: 0.6, lights: 'slim', tails: 'round4',
+      desc: '« Godzilla » : six en ligne biturbo, quatre roues motrices pilotées et quatre feux ronds. Elle a tout gagné en tourisme, et dans les cols aussi.' },
     // ---------- FUSÉE ----------
     { id: 'nova', rocket: 1, price: 5000, lag: 0.3, shiftTime: 0.04, engineType: 'v8', turbo: true, cat: 'fusee', name: 'Nova Jet-Boost', hp: 650, kg: 900, drive: 'AWD', grip: 1.25, dirt: 1.15, lock: 0.75, wb: 2.2, style: 'coupe', wing: 1, color: '#2bd96b', redline: 8000, tire: '285/35R19',
       shape: { L: 4.2, W: 2.05, roof: 1.45 }, box: 0.7, flare: 0.1, lights: 'slim', tails: 'bar',
@@ -95,6 +184,22 @@ window.GAME_DATA = (function () {
     taiga: {'tireF': '205/50R15', 'kg': 1300, 'hp': 210, 'redline': 6500, 'idle': 850, 'wb': 2.48, 'fw': 0.6, 'cgH': 0.53, 'track': 1.501, 'tire': '205/50R15', 'curve': [[1000, 150], [2000, 220], [3000, 285], [3500, 298], [4500, 290], [5750, 260], [6500, 220]], 'gears': [3.5, 2.176, 1.523, 1.156, 0.916], 'final': 3.111, 'revRatio': 3.545, 'CdA': 0.741, 'Lm': 3.9, 'Wm': 1.77, 'torque': 298, 'torqueRpm': 3500, 'powerRpm': 5750, 'drive': 'AWD', 'split': 0.47}
   };
   for (const c of CARS) if (SPECS[c.id]) Object.assign(c, SPECS[c.id]);
+  // /*CLS-DATA*/ Catégories réelles par discipline (2026-12-12). r = rang minimal (0 Bitume, 1 Gravier, 2 Chrome, 3 Turbo, 4 Nitro, 5 Apex, 6 Légende)
+  // pour ACHETER une voiture de la catégorie. Deux voitures de catégories différentes ne s'affrontent jamais (IA, salons, recherche).
+  const CLASSES = {
+    rally: [{ id: 'n', name: 'Groupe N', r: 0, d: 'Voitures de série à peine préparées.' }, { id: 'r2', name: 'Rally2', r: 1, d: 'Citadines 4x4 turbo modernes (ex-R5).' },
+      { id: 'a', name: 'Groupe A · WRC', r: 3, d: 'Les 4x4 turbo des années 90.' }, { id: 'b', name: 'Groupe B', r: 5, d: 'Les monstres des années 80, sans limite.' }],
+    street: [{ id: 'st', name: 'Supertourisme', r: 0, d: 'Berlines et coupés de tourisme préparés.' }, { id: 'gt4', name: 'GT4', r: 1, d: 'Sportives de série préparées pour la piste.' },
+      { id: 'gt3', name: 'GT3', r: 3, d: 'Voitures de course à fort appui aérodynamique.' }, { id: 'gt1', name: 'GT1 · Supercar', r: 5, d: 'Supercars de plus de 550 ch.' }],
+    drift: [{ id: 'proam', name: 'Pro-Am', r: 0, d: 'Le championnat d’accès.' }, { id: 'pro2', name: 'Pro 2', r: 2, d: 'Préparations sérieuses, gros turbos.' }, { id: 'pro', name: 'Pro', r: 4, d: 'L’élite : 450 ch et plus.' }],
+    touge: [{ id: 'st5', name: 'ST-5', r: 0, d: 'Petites cylindrées légères.' }, { id: 'st4', name: 'ST-4', r: 1, d: 'Atmosphériques jusqu’à 2 litres.' },
+      { id: 'st3', name: 'ST-3', r: 3, d: 'Turbos et rotatifs propulsion.' }, { id: 'st1', name: 'ST-1', r: 5, d: 'Les 4x4 biturbo.' }],
+    fusee: [{ id: 'jet', name: 'Hors catégorie', r: 0, d: 'Voiture-fusée.' }]
+  };
+  const CLS_OF = { brisa: 'proam', kaze: 'proam', hayate: 'pro2', vortex: 'pro', mirage: 'st', lionne: 'st', lynx: 'gt1', strada: 'gt1', furia: 'gt1',
+    sora: 'st5', hachi: 'st5', tengu: 'st4', akuma: 'st3', kitsune: 'st3', boreal: 'n', granit: 'r2', taiga: 'a', sable: 'b', nova: 'jet' };
+  for (const c of CARS) if (!c.cls) c.cls = CLS_OF[c.id] || CLASSES[c.cat][0].id;
+  const clsOf = c => { const L = CLASSES[c.cat] || []; const i = Math.max(0, L.findIndex(k => k.id === c.cls)); return Object.assign({ i, cat: c.cat }, L[i]); };
 
   const CATS = [
     { id: 'drift', name: 'Drift' },
@@ -165,5 +270,5 @@ window.GAME_DATA = (function () {
 
   const COLORS = ['#e8322b', '#f2f2f2', '#1c1d21', '#2f6fe0', '#ffcc33', '#ff7a1a', '#1f8a70', '#7a2be2', '#9aa0a8', '#ff5fa2'];
 
-  return { CARS, CATS, THEMES, SURF, TYRE_MU, MAPS, MODES, COLORS };
+  return { CLASSES, clsOf, CARS, CATS, THEMES, SURF, TYRE_MU, MAPS, MODES, COLORS };
 })();
