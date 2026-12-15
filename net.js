@@ -97,6 +97,7 @@ function myInfo() {
   const o = { n: N.nick, h: N.host ? 1 : 0, c: sl.car.id, k: sl.color };
   if (N.host) { o.m = sl.mode ? sl.mode.id : 'course'; o.mp = sl.map ? sl.map.id : ''; o.ct = ctOn() ? 1 : 0; }
   if (window.ECOH) Object.assign(o, ECOH.info()); // rang et aura
+  if (window.NetModels) Object.assign(o, NetModels.info(o.c)); /*NETMODEL*/ // modèle .glb importé
   return o;
 }
 function ctOn() { return $('nCt').value !== '0'; } // MULTI8 : contacts entre joueurs (choix de l'hôte)
@@ -186,7 +187,7 @@ function renderLobby() {
     const dot = document.createElement('i'); dot.style.background = safeCol(ip.k, spec);
     const nn = document.createElement('span'); nn.className = 'nn'; nn.textContent = String(ip.n || 'Pilote').slice(0, 16);
     const nt = document.createElement('span'); nt.className = 'nt'; nt.textContent = [ip.h ? 'hôte' : '', p.sameTab ? 'toi' : '', p.guest ? 'invité' : ''].filter(Boolean).join(' · ');
-    const nc = document.createElement('span'); nc.className = 'nc'; nc.textContent = spec.name;
+    const nc = document.createElement('span'); nc.className = 'nc'; nc.textContent = spec.name + (window.NetModels ? NetModels.tag(p) : ''); /*NETMODEL*/
     d.append(dot, nn, nt, nc); box.append(d);
   }
   const n = list.length;
@@ -352,6 +353,6 @@ $('nStart').onclick = () => {
   N.nroom.presence({ p: myInfo(), g }).catch(() => {});
   launch(g);
 };
-N.api = { enter: (c, h) => enter(c, h), leave, players, pushInfo, start: () => $('nStart').onclick() }; // utilisé par eco.js (recherche d'adversaires)
+N.api = { render: () => renderLobby(), /*NETMODEL*/ enter: (c, h) => enter(c, h), leave, players, pushInfo, start: () => $('nStart').onclick() }; // utilisé par eco.js (recherche d'adversaires)
 window.__net = N;
 })();

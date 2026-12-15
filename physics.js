@@ -157,14 +157,14 @@ class Car {
     const apF = ((this.wheels[0].apk || 0.13) + (this.wheels[1].apk || 0.13)) * 0.5; // angle de dérive de pic des pneus avant (selon la surface)
     const fLd = Math.pow(clamp(this.loadF ?? 1, 0.5, 1.6), LS_EXP); // plus de charge à l'avant (freinage) = plus de braquage utile, moins à l'accélération
     const dGrip = P.wb * muE * fLd * G / (vf * vf) + apF * 0.65 / (1 + vf / 60);
-    let maxS = opt.analog ? Math.min(lock / (1 + Math.max(0, vlon) / 45), Math.max(dGrip * 1.6, 0.06)) : Math.min(lock, dGrip * 1.12);
+    let maxS = opt.analog ? Math.min(lock / (1 + Math.max(0, vlon) / 45), Math.max(dGrip * 1.6, 0.06)) : Math.min(lock, dGrip * 1.3); /*DIR-DIRECTE*/
     if (inp.hb) maxS = Math.max(maxS, Math.min(lock, lock * 12 / Math.max(12, vf))); // frein à main : on peut braquer franchement pour pivoter
     // contre-braquage : on autorise l'angle de dérive en plus dans le sens de la glisse
     if (Math.sign(-inp.steer) === Math.sign(beta) && Math.abs(beta) > 0.04) maxS = Math.min(lock, maxS + Math.abs(beta) * 1.1);
     let tgt = inp.steerAbs != null ? clamp(inp.steerAbs, -lock, lock) : -inp.steer * maxS; this.drvSteer = tgt; // l'IA donne directement un angle
     if (opt.assist > 0) tgt += Math.sign(beta) * Math.max(0, Math.abs(beta) - (opt.assist >= 1 ? 0.1 : 0.16)) * (opt.assist >= 1 ? 0.45 : 0.25); // petit coup de main : c'est au joueur de contre-braquer
     tgt = clamp(tgt, -lock, lock);
-    const rate = (opt.analog ? 6 : (opt.assist > 0 && Math.abs(beta) > 0.12 ? 7 : 3.2 + 2.8 / (1 + Math.max(0, vlon) / 15))) * dt; this.steer += clamp(tgt - this.steer, -rate, rate); this.delta = this.steer;
+    const rate = (opt.analog ? 6 : (opt.assist > 0 && Math.abs(beta) > 0.12 ? 8 : this.isPlayer ? 5 + 4 / (1 + Math.max(0, vlon) / 15) : 3.2 + 2.8 / (1 + Math.max(0, vlon) / 15))) * dt; /*DIR-CREM*/ this.steer += clamp(tgt - this.steer, -rate, rate); this.delta = this.steer;
     // ---- pédales ----
     let thr = inp.thr, brk = inp.brk;
     // marche arrière : à l'arrêt, frein maintenu = marche arrière (comme la plupart des jeux)
@@ -399,7 +399,7 @@ class Car {
         const sg = Math.sign(g.lat), nx = g.tz * sg, nz = -g.tx * sg, pw = Math.abs(g.lat) - g.wallD;
         p.x += nx * pw * 0.8; p.z += nz * pw * 0.8;
         const vp = this.pointVel(r, t.e), vn = vp.x * nx + vp.z * nz;
-        if (vn < 0) { const vt = { x: vp.x - nx * vn, y: 0, z: vp.z - nz * vn }; this.impulse(r.x, r.y, r.z, nx, 0, nz, vn, 0.08, 0.3, vt); hit = Math.max(hit, -vn); } hw = Math.max(hw, 0.5, -vn);
+        if (vn < 0) { const vt = { x: vp.x - nx * vn, y: 0, z: vp.z - nz * vn }; this.impulse(r.x, r.y, r.z, nx, 0, nz, vn, 0.08, -vn > 6 ? 0.3 : 0.1, vt); hit = Math.max(hit, -vn); } hw = Math.max(hw, 0.5, -vn); /*MURS-DOUX*/
       }
     }
     // obstacles du décor (troncs, rochers, maisons...) : on teste les coins bas et le milieu de chaque face
@@ -410,7 +410,7 @@ class Car {
           if (d >= s.r || d < 1e-4) continue;
           const nx = dx / d, nz = dz / d, pen = s.r - d; p.x += nx * pen * 0.8; p.z += nz * pen * 0.8;
           const vp = this.pointVel(r, t.e), vn = vp.x * nx + vp.z * nz;
-          if (vn < 0) { const vt = { x: vp.x - nx * vn, y: 0, z: vp.z - nz * vn }; this.impulse(r.x, r.y, r.z, nx, 0, nz, vn, 0.05, 0.4, vt); hit = Math.max(hit, -vn); } hw = Math.max(hw, 0.5, -vn); }
+          if (vn < 0) { const vt = { x: vp.x - nx * vn, y: 0, z: vp.z - nz * vn }; this.impulse(r.x, r.y, r.z, nx, 0, nz, vn, 0.05, -vn > 6 ? 0.4 : 0.15, vt); hit = Math.max(hit, -vn); } hw = Math.max(hw, 0.5, -vn); } /*MURS-DOUX2*/
       }
     }
     this.hitV = hit; this.wallV = hw; // wallV : contact mur/barrière/obstacle (0 = aucun)

@@ -896,6 +896,7 @@ function makeCarMesh(c) {
   const imp = imported[c.spec.id];
   const root = window.CarModels.build(c.spec, c.color, { a: c.a, b: c.b, tw: c.P.tw, R: c.P.R, lo: (!c.isPlayer && GX.preset <= 1) || GX.preset === 0 || (c.remote && NETH.lo && GX.preset < 4), mat: GX.mat, noGlb: !!(imp && (c.isPlayer || state !== 'race')) });
   if (imp && (c.isPlayer || state !== 'race')) { root.userData.body.visible = false; for (const w of root.userData.wheels) w.piv.visible = false; const fi = window.CarModels.fitImported(imp.clone(true), c.P, c.spec); root.add(fi); if (fi.userData.hoodCam) root.userData.hoodCam = fi.userData.hoodCam; }
+  if (c.remote && window.NetModels) try { window.NetModels.graft(c, root); } catch (e) { console.warn(e); } /*NETMODEL*/
   return simplify(root);
 }
 
@@ -983,9 +984,10 @@ function readInput(dt) {
   const tgt = (right ? 1 : 0) - (left ? 1 : 0);
   // direction clavier progressive : plus on va vite, plus la touche « monte » lentement et en douceur (courbe), retour au centre/contre-braquage restent vifs
   const kv = player ? Math.max(0, player.speed || 0) : 0, slow = 1 + kv / 22;
-  const rate = tgt === 0 ? 6 : Math.sign(tgt) !== Math.sign(steerK) ? 7 / Math.sqrt(slow) : 3.2 / slow;
+  // DIR-DIRECTE : montée rapide (≈0,15 s à l'arrêt, ≈0,3 s à 150 km/h), retour et contre-braquage immédiats, courbe presque linéaire
+  const rate = tgt === 0 ? 10 : Math.sign(tgt) !== Math.sign(steerK) ? 12 : 7 / (1 + kv / 45);
   steerK += clamp(tgt - steerK, -rate * dt, rate * dt);
-  let steer = Math.sign(steerK) * Math.pow(Math.abs(steerK), 1 + Math.min(1, kv / 40) * 0.7);
+  let steer = Math.sign(steerK) * Math.pow(Math.abs(steerK), 1 + Math.min(1, kv / 40) * 0.2);
   const pads = navigator.getGamepads ? navigator.getGamepads() : [];
   for (const p of pads) { if (!p) continue;
     const ax = p.axes[0] || 0; if (Math.abs(ax) > 0.12) { steer = Math.sign(ax) * ((Math.abs(ax) - 0.12) / 0.88) ** 1.4; padActive = true; } else if (left || right) padActive = false;
@@ -1294,14 +1296,20 @@ const PEN = { wall: 1, cut: 1 }; /*PENALITE*/
 function penalty(c, T, dt) {
   const P = c.pen || (c.pen = { t: 0, off: 0, hitT: 0, msgT: 0 }); P.hitT = Math.max(0, P.hitT - dt); P.msgT = Math.max(0, P.msgT - dt);
   const sp = Math.hypot(c.v.x, c.v.z); let why = '';
-  if (c.wallV > 0 && sp > 3) { // barrière : perte de vitesse immédiate au contact, puis moteur bridé
+  const SOFT = 4.5, HARD = 9; // MURS-DOUX : vitesse d'impact perpendiculaire au mur (m/s). < 4,5 = frôlement (rien), ≥ 9 = gros choc (pénalité complète)
+  if (c.wallV >= SOFT && sp > 3) { // barrière : perte de vitesse immédiate au choc, puis moteur bridé, proportionnels à la violence
+    const f = Math.min(1, (c.wallV - SOFT) / (HARD - SOFT));
+    if (P.hitT <= 0) { const k = f >= 1 ? Math.min(0.55, 0.3 + c.wallV * 0.025) : 0.22 * f; c.v.x *= 1 - k; c.v.z *= 1 - k; }
+    P.hitT = 0.35; P.t = Math.max(P.t, f >= 1 ? 1.6 : 0.3 + 0.9 * f); why = f >= 1 ? 'barrière' : 'choc'; if (f >= 1) P.hard = 1.5; }
+  else if (P.hard > 0 && c.wallV > 0 && sp > 3) { // juste après un gros choc, les rebonds et le raclage restent pénalisés (comme avant)
     if (P.hitT <= 0) { const k = Math.min(0.55, 0.3 + c.wallV * 0.025); c.v.x *= 1 - k; c.v.z *= 1 - k; }
     P.hitT = 0.35; P.t = Math.max(P.t, 1.6); why = 'barrière'; }
+  P.hard = Math.max(0, (P.hard || 0) - dt);
   const kerb = map.scenery === 'circuit' ? 1.3 : 0.35, lim = T.w / 2 + kerb + 0.95; // centre de la voiture assez loin pour que les 4 roues soient dehors
   if (Math.abs(c.lat) > lim && !c.air) { P.off += dt; if (P.off > 0.12) { P.t = Math.max(P.t, 1.0); why = why || 'hors piste'; } } else P.off = 0;
   if (P.t > 0) { P.t -= dt; // freinage forcé jusqu'à ~40 km/h
     if (sp > 11) { const d = Math.min(sp - 11, (why === 'hors piste' || P.off > 0 ? 11 : 8) * dt) / sp; c.v.x *= 1 - d; c.v.z *= 1 - d; } }
-  if (why && c.isPlayer && P.msgT <= 0) { P.msgT = 1.2; flash('Pénalité : ' + why + ' !', 1100); }
+  if (why && c.isPlayer && P.msgT <= 0) { P.msgT = 1.2; flash('Pénalité : ' + why + ' !', 1100); if (why !== 'hors piste' && window.Robert) Robert.go(c.wallV); /*ROBERT2*/ }
 }
 function physicsStep(dt) {
   const T = track, going = cdT <= 0;
@@ -1317,7 +1325,7 @@ function physicsStep(dt) {
     T.locate(c);
     if (going) penalty(c, T, dt); // PENALITE
     c.gy = c.gy || 0; c.surfDirt = c.wheels[2].dirt;
-    if (c.isPlayer && c.hitV > 2.5) { bang(c.hitV); camShake = Math.min(0.12, c.hitV / 120); if (sess.combo > 0) { sess.combo = 0; sess.mult = 1; flash('Combo perdu', 900); } }
+    if (c.isPlayer && c.hitV > 2.5) { bang(c.hitV); camShake = Math.min(0.12, c.hitV / 120); if (sess.combo > 0 && c.hitV > 4.5) { /*MURS-COMBO*/ sess.combo = 0; sess.mult = 1; flash('Combo perdu', 900); } }
     if (!T.closed) { if ((c.ti === 0 && c.along < 0) || (c.ti === T.n - 1 && c.along > 0)) { const sgn = c.ti === 0 ? 1 : -1; const vn = (c.v.x * T.TX[c.ti] + c.v.z * T.TZ[c.ti]) * sgn; if (vn < 0) { c.v.x -= 1.3 * vn * T.TX[c.ti] * sgn; c.v.z -= 1.3 * vn * T.TZ[c.ti] * sgn; } } }
     if (c.upsideT > 2.5) { respawn(c); if (c.isPlayer) flash('Voiture remise sur ses roues', 1500); }
   }
@@ -1678,10 +1686,10 @@ $('fImport').onchange = e => {
   const f = e.target.files[0]; if (!f) return; e.target.value = '';
   if (!THREE.GLTFLoader) { $('impInfo').textContent = 'Le chargeur de modèles n’a pas pu être chargé.'; return; }
   $('impInfo').textContent = 'Chargement de ' + f.name + '…';
-  f.arrayBuffer().then(buf => new THREE.GLTFLoader().parse(buf, '', g => { imported[selCar.id] = g.scene; $('impInfo').textContent = 'Modèle importé pour ' + selCar.name + '. La physique reste celle de la voiture.'; renderCars(); },
+  f.arrayBuffer().then(buf => new THREE.GLTFLoader().parse(buf, '', g => { imported[selCar.id] = g.scene; $('impInfo').textContent = 'Modèle importé pour ' + selCar.name + '. La physique reste celle de la voiture.'; dispatchEvent(new CustomEvent('carimport', { detail: { id: selCar.id, buf, scene: g.scene } })); /*NETMODEL*/ renderCars(); },
     err => { $('impInfo').textContent = 'Impossible de lire ce fichier (.glb attendu).'; }));
 };
-$('bUnimport').onclick = () => { delete imported[selCar.id]; $('impInfo').textContent = ''; renderCars(); };
+$('bUnimport').onclick = () => { delete imported[selCar.id]; $('impInfo').textContent = ''; renderCars(); dispatchEvent(new CustomEvent('carimport', { detail: { id: selCar.id, buf: null } })); /*NETMODEL*/ };
 $('prevCar').onclick = () => cycleCar(-1); $('nextCar').onclick = () => cycleCar(1);
 for (const b of document.querySelectorAll('[data-back]')) b.onclick = () => show(b.dataset.back);
 $('bGo').onclick = () => { try { startRace(); } catch (e) { console.error(e); alertBox('Erreur au lancement : ' + e.message); } };
