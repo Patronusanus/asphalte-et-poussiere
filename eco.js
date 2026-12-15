@@ -14,7 +14,7 @@ const esc = s => String(s).replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;
 const nf = n => Math.round(n).toLocaleString('fr-FR');
 
 // ======================= Catalogue =======================
-const WELCOME = 300, EARN_MAX = 250, EARN_GAP = 40000, DAY_MAX = 4000;
+const WELCOME = 300, EARN_MAX = 300, EARN_GAP = 40000, DAY_MAX = 12000, GAIN_MIN = 100; // fin de course : 100 à 300 selon la performance
 // voitures : les 2 moins puissantes de chaque catégorie sont offertes, les autres se paient selon le rapport poids/puissance
 const FREE = new Set();
 const GD = window.GAME_DATA, CLASSES = GD.CLASSES, clsOf = GD.clsOf; /*CLS-ECO*/
@@ -452,9 +452,10 @@ function renderShop() {
   } else {
     h = `<div class="sgrid">` + PACKS.map(p => `<div class="sitem pack">${p.b ? `<span class="bonus">${p.b}</span>` : ''}<div class="big">${COIN}${nf(p.n)}</div><p>speedcoins</p><button disabled>${p.e} · bientôt</button></div>`).join('') + `</div>
     <p class="tag" style="font-size:14px">L’achat en argent réel n’est pas encore ouvert. En attendant, gagne des speedcoins en course :</p>
-    <div class="keys" style="font-size:14px"><span>Solo</span><span>victoire ${sc(40)}, podium ${sc(15)}+, arrivée ${sc(8)}, record perso ${sc(15)}</span>
-    <span>Multi non classé</span><span>victoire ${sc(100)}, 2e ${sc(60)}, 3e ${sc(40)}, arrivée ${sc(20)}</span>
-    <span>Multi classé</span><span>× 1,5 et bonus selon ton rang</span><span>Bienvenue</span><span>${sc(WELCOME)} offerts au premier lancement</span></div>`;
+    <div class="keys" style="font-size:14px"><span>Chaque course</span><span>${sc(GAIN_MIN)} minimum, jusqu’à ${sc(EARN_MAX)} selon ta performance</span>
+    <span>Course, touge, rallye</span><span>victoire ${sc(EARN_MAX)}, puis moins selon ta place</span>
+    <span>Chrono et drift</span><span>selon ton temps ou ton score, record perso = gros bonus</span>
+    <span>En ligne et classé</span><span>bonus de place, et de rang en classé</span><span>Bienvenue</span><span>${sc(WELCOME)} offerts au premier lancement</span></div>`;
   }
   $('shBody').innerHTML = h;
   for (const b of $('shBody').querySelectorAll('[data-sc]')) b.onclick = () => { shCat = b.dataset.sc; ls.set('shCat', shCat); renderShop(); };
@@ -594,21 +595,22 @@ window.ECOH = {
     let ord = order;
     if (mode.id === 'drift' && order.length > 1) ord = order.slice().sort((a, b) => (b === p ? val : b.netScore || 0) - (a === p ? val : a.netScore || 0));
     const n = ord.length, pos = ord.indexOf(p) + 1;
-    let coins = 0, why = '';
-    if (multi) { coins = pos === 1 ? 100 : pos === 2 ? 60 : pos === 3 ? 40 : 20; why = pos === 1 ? 'Victoire en ligne' : pos + 'e en ligne'; }
-    else if (n > 1) { coins = pos === 1 ? 40 : pos === 2 ? 25 : pos === 3 ? 15 : 8; why = pos === 1 ? 'Victoire' : pos + 'e place'; }
-    else if (mode.id === 'drift') { coins = clamp(Math.round(val / 1500), 5, 40); why = 'Session de drift'; }
-    else { coins = 8; why = 'Arrivée'; }
-    if (n === 1 && RS.best != null && (mode.id === 'drift' ? val > RS.best : val < RS.best)) { coins += 15; why += ' + record perso'; }
+    // performance s de 0 à 1 → gain de 100 (minimum, quelle que soit la course) à 300 (maximum)
+    let s = 0, why = '';
+    const rec = n === 1 && RS.best != null && (mode.id === 'drift' ? val > RS.best : val < RS.best);
+    if (n > 1) { s = (n - pos) / (n - 1); why = (pos === 1 ? 'Victoire' : pos + 'e place') + (multi ? ' en ligne' : ''); if (multi && pos > 1) s += 0.1; }
+    else if (mode.id === 'drift') { s = clamp(val / 50000, 0, 1); why = 'Session de drift'; }
+    else { s = RS.best == null ? 0.5 : clamp((RS.best / val - 0.85) / 0.15, 0, 1) * 0.75; why = 'Arrivée'; }
+    if (rec) { s = mode.id === 'drift' ? s + 0.3 : 1; why += ' + record perso'; }
     let rpD = null;
     if (RS.ranked && n > 1) {
-      const t = tierOf(R.rp); coins = Math.round(coins * 1.5) + (pos === 1 ? t.k * 10 : 0); why += ' · classé';
+      const t = tierOf(R.rp); s += 0.15 + (pos === 1 ? t.k * 0.02 : 0); why += ' · classé';
       let opp = 0, no = 0; for (const c of ord) if (c !== p) { let r = R.rp; if (c.remote && N.peers) { const pp = N.peers.find(x => x.peer === c.netPeer); r = pp && pp.presence && pp.presence.p && +pp.presence.p.r || R.rp; } else if (RS.ai) r = R.rp; opp += r; no++; }
       opp = no ? opp / no : R.rp;
       let d = 30 * (1 - 2 * (pos - 1) / (n - 1)) + clamp((opp - R.rp) / 20, -10, 10);
       if (RS.ai) d *= 0.75; rpD = clamp(Math.round(d), -40, 40);
     }
-    coins = Math.min(coins, EARN_MAX);
+    const coins = clamp(GAIN_MIN + Math.round(clamp(s, 0, 1) * (EARN_MAX - GAIN_MIN) / 5) * 5, GAIN_MIN, EARN_MAX);
     earn(coins);
     const box = document.createElement('div'); box.className = 'ecoEarn';
     box.innerHTML = `${sc(coins, 1)}<small>${esc(why)}</small><span class="spacer"></span><span id="ecoRP"></span>`;
