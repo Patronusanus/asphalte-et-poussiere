@@ -58,3 +58,6 @@ Sketchfab via Objaverse, CC BY 4.0, allégés (patches/decor-meteo/prop.mjs) ; t
 - prop_rockred : « Red Rock Photo-scan Gameready » par klessgyzen, https://sketchfab.com/3d-models/66b9ecc1a1a14a2e8e7234e9363b7360
 - prop_tyreslo : version allégée de prop_tyres (« Tire Stack » par Almonds321)
 - Textures : « Seamless PBR Texture Concrete 01 / Ground 01 / Wood 01 / Metal 02 » par Arthur.Zim (64e67e4f, 3c842e5d, 7df73eff, 561aec1f) ; « Canyonlands Stone Material », « Martian Rock Material 01 », « Gravel Material », « Coarse Dirt Material » par chrisg4919 (6315f08c, 7de04a3d, fab3bd59, 65da26b6) ; « Bark Material 002 » par ZpaintSlash (11cfae14) ; « PBR Stone Wall Material » par gallion311 (d55b1cb0) ; « Sidewalks » par caboose3d (36753593) ; « Concrete material » par d08370628 (ebe96885) ; « Rock » par siesta (b66d5b63). Liens : https://sketchfab.com/3d-models/<identifiant complet dans patches/decor-meteo/decor-meteo.py>
+
+## Son du screamer ROBERT (robert.js)
+- « Squeaky Jumpscare 2 » par Sapisvr — https://freesound.org/s/371708/ — CC0 1.0 (domaine public). Raccourci à 0,8 s.
