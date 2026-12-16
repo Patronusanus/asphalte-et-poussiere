@@ -49,8 +49,10 @@ const GFX_PRESETS = [ // 0 Très bas, 1 Bas, 2 Moyen, 3 Haut, 4 Ultra
   { res: 0.7, dyn: 1, shadow: 0, dist: 0.6, dens: 0.35, mat: 1, refl: 0, fx: 1, aa: 0 },
   { res: 1, dyn: 1, shadow: 2, dist: 0.85, dens: 0.7, mat: 2, refl: 1, fx: 2, aa: 1 },
   { res: 1.25, dyn: 1, shadow: 3, dist: 1, dens: 1, mat: 2, refl: 1, fx: 2, aa: 1 },
-  { res: 1.5, dyn: 0, shadow: 4, dist: 1.2, dens: 1.3, mat: 2, refl: 1, fx: 2, aa: 1 }];
-const PRESET_FR = ['Très bas', 'Bas', 'Moyen', 'Haut', 'Ultra'];
+  { res: 1.5, dyn: 0, shadow: 4, dist: 1.2, dens: 1.3, mat: 2, refl: 1, fx: 2, aa: 1 },
+  { res: 0.3, dyn: 1, shadow: 0, dist: 0.3, dens: 0, mat: 0, refl: 0, fx: 0, aa: 0 }]; /*GFX-MINI*/ // 5 Minimum : PC sans carte graphique (GX.preset reste 0, Minimum = dens 0)
+const PRESET_FR = ['Très bas', 'Bas', 'Moyen', 'Haut', 'Ultra', 'Minimum'];
+const presetName = () => GX.dens === 0 && GX.preset === 0 ? 'Minimum' : PRESET_FR.concat('Perso')[GX.preset < 0 ? 6 : GX.preset];
 function gpuName() { let n = ''; try { const c = document.createElement('canvas'), gl = c.getContext('webgl') || c.getContext('experimental-webgl');
   if (gl) { const e = gl.getExtension('WEBGL_debug_renderer_info'); n = String(e ? gl.getParameter(e.UNMASKED_RENDERER_WEBGL) : gl.getParameter(gl.RENDERER)); const l = gl.getExtension('WEBGL_lose_context'); if (l) l.loseContext(); } } catch (e) {} return n; }
 function gpuShort(n) { n = n || 'inconnue'; const m = /^ANGLE \(([^,]+), (.+?)(, [^,]*)?\)$/.exec(n); if (m) n = m[2]; return n.replace(/ (Direct3D|vs_|OpenGL|Metal|\(0x).*$/i, '').replace(/\((R|TM)\)/g, '').trim(); }
@@ -102,7 +104,7 @@ function simplifyMat(m, lvl) {
   else { r = new THREE.MeshLambertMaterial({ color: m.color.clone(), map: m.map, vertexColors: m.vertexColors, emissive: m.emissive.clone(), emissiveIntensity: m.emissiveIntensity, emissiveMap: m.emissiveMap,
       transparent: m.transparent, opacity: m.opacity, side: m.side, depthWrite: m.depthWrite, depthTest: m.depthTest, alphaTest: m.alphaTest, fog: m.fog,
       polygonOffset: m.polygonOffset, polygonOffsetFactor: m.polygonOffsetFactor, polygonOffsetUnits: m.polygonOffsetUnits });
-    if (m.metalness > 0.5) r.color.multiplyScalar(0.75); }
+    if (m.metalness > 0.5) r.color.multiplyScalar(0.75); r.name = m.name; /*CUSTO*/ }
   matCache.set(key, r); return r; }
 function simplify(root) { if (GX.mat >= 2 || !root) return root; root.traverse(o => { if (o.material) o.material = Array.isArray(o.material) ? o.material.map(x => simplifyMat(x, GX.mat)) : simplifyMat(o.material, GX.mat); }); return root; }
 const camera = new THREE.PerspectiveCamera(62, 1, 0.3, 1500);
@@ -1194,7 +1196,7 @@ function startRace() {
   const th = window.Meteo ? Meteo.theme(map, THEMES[map.theme]) : THEMES[map.theme]; window.__th = th; /*DECOR-METEO*/
   matCache.clear(); raceFog = th.fogFar; const fogF = th.fogFar * GX.dist;
   scene = new THREE.Scene(); scene.fog = new THREE.Fog(th.fog, fogF * 0.3, fogF * 1.1); scene.background = new THREE.Color(th.fog);
-  skyMesh = (window.Meteo && Meteo.sky(th)) || skyDome(th.sky[0], th.sky[1], th.fog); scene.add(skyMesh); /*DECOR-METEO*/
+  skyMesh = (window.Meteo && GX.dens > 0 && Meteo.sky(th)) || skyDome(th.sky[0], th.sky[1], th.fog); scene.add(skyMesh); /*DECOR-METEO*/
   scene.environment = GX.refl ? window.CarModels.makeEnv(renderer, th.sky[0], th.sky[1], th.sunColor, false) : null;
   scene.add(new THREE.HemisphereLight(th.sky[0], th.ground, th.hemi));
   sun = new THREE.DirectionalLight(th.sunColor, th.sun); sun.position.set(...(th.sunOff || [th.lowSun ? 120 : 60, th.lowSun ? 45 : 140, 80])); /*DECOR-METEO*/
@@ -1203,7 +1205,7 @@ function startRace() {
   scene.add(sun); scene.add(sun.target);
   world = simplify(buildWorld(map, track)); scene.add(world);
   window.__simplifyMat = m => GX.mat >= 2 ? m : simplifyMat(m, GX.mat); /*DECOR-METEO*/
-  if (window.Decor) try { Decor.dress(world, map, track, GX); } catch (e) { console.warn('Decor', e); }
+  if (window.Decor && GX.dens > 0) try { Decor.dress(world, map, track, GX); } catch (e) { console.warn('Decor', e); }
   if (window.Meteo) try { Meteo.start(scene, th, world, GX); } catch (e) { console.warn('Meteo', e); }
   camera.far = fogF + 300; camera.updateProjectionMatrix(); lagS.t = 0; lagS.low = 0;
   buildFx(scene, SURF[map.surface].dirt); buildSplash(scene);
@@ -1587,7 +1589,7 @@ function frame(now) {
   let dt = Math.min(0.1, (now - lastT) / 1000); lastT = now; const t0 = performance.now();
   fpsA = lerp(fpsA, 1 / Math.max(dt, 1e-3), 0.05); fpsT -= dt;
   if (fpsT < 0) { fpsT = 0.5; const ri = renderer.info.render;
-    $('fps').textContent = !S.fps ? '' : S.fps === 1 ? Math.round(fpsA) + ' FPS' : Math.round(fpsA) + ' FPS · ' + frameMs.toFixed(1) + ' ms calcul\n' + PRESET_FR.concat('Perso')[GX.preset < 0 ? 5 : GX.preset] + ' · rendu ' + Math.round(pixelRatio / Math.min(window.devicePixelRatio || 1, 1.5) * 100) + ' % (' + Math.round(innerWidth * pixelRatio) + '×' + Math.round(innerHeight * pixelRatio) + ')\n' + ri.calls + ' appels · ' + Math.round(ri.triangles / 1000) + 'k triangles'; }
+    $('fps').textContent = !S.fps ? '' : S.fps === 1 ? Math.round(fpsA) + ' FPS' : Math.round(fpsA) + ' FPS · ' + frameMs.toFixed(1) + ' ms calcul\n' + presetName() + ' · rendu ' + Math.round(pixelRatio / Math.min(window.devicePixelRatio || 1, 1.5) * 100) + ' % (' + Math.round(innerWidth * pixelRatio) + '×' + Math.round(innerHeight * pixelRatio) + ')\n' + ri.calls + ' appels · ' + Math.round(ri.triangles / 1000) + 'k triangles'; }
   if (window.RPH && RPH.frame && (state === 'race' || state === 'done') && RPH.frame(dt)) { frameMs = lerp(frameMs, performance.now() - t0, 0.1); return; } /*REPLAY*/
   if (state === 'race' || state === 'done') {
     if (!paused) {
@@ -1709,15 +1711,15 @@ $('eRestart').onclick = () => { $('oEnd').classList.remove('on'); startRace(); }
 function lagCheck(dt) {
   if (!GX.hint || lagS.off || lagS.shown >= 2 || raceT < 4 || paused) return; lagS.t += dt;
   if (fpsA < 28) lagS.low += dt; else lagS.low = Math.max(0, lagS.low - dt * 0.5);
-  const lowest = GX.preset === 0 || (GX.res <= 0.5 && GX.shadow === 0 && GX.dens <= 0.15);
+  const lowest = GX.dens === 0 && GX.res <= 0.3;
   if (lagS.low > 5 && !lowest && !$('lagHint').classList.contains('on')) { lagS.shown++; lagS.low = 0;
-    const p = GX.preset > 0 ? GX.preset - 1 : GX.preset < 0 ? Math.max(0, guessPreset(GPU) - 1) : 0;
+    const p = GX.preset > 0 ? GX.preset - 1 : GX.preset < 0 ? Math.max(0, guessPreset(GPU) - 1) : 5;
     $('lagTxt').textContent = 'Ça rame (' + Math.round(fpsA) + ' FPS). Passer en « ' + PRESET_FR[p] + ' » ?'; $('lagYes').dataset.p = p; $('lagHint').classList.add('on');
     clearTimeout(lagS.to); lagS.to = setTimeout(() => $('lagHint').classList.remove('on'), 12000); }
 }
-function setPreset(p) { Object.assign(GX, GFX_PRESETS[p], { preset: p }); }
+function setPreset(p) { Object.assign(GX, GFX_PRESETS[p], { preset: p === 5 ? 0 : p }); }
 $('lagYes').onclick = e => { const aa = GX.aa; setPreset(+e.currentTarget.dataset.p); GX.aa = aa; store.set('opts', S); applyQuality(); $('lagHint').classList.remove('on'); e.currentTarget.blur();
-  flash('Graphismes : ' + PRESET_FR[GX.preset] + ' (complet au prochain départ)', 3500); };
+  flash('Graphismes : ' + presetName() + ' (complet au prochain départ)', 3500); };
 $('lagNo').onclick = e => { lagS.off = 1; $('lagHint').classList.remove('on'); e.currentTarget.blur(); };
 const GFX_IDS = { res: 'gRes', dyn: 'gDyn', shadow: 'gShadow', dist: 'gDist', dens: 'gDens', mat: 'gMat', refl: 'gRefl', fx: 'gFx', aa: 'gAa' };
 function selVal(id, v) { const el = $(id); el.value = String(v); if (el.value !== String(v)) { let best = null, bd = 1e9; for (const o of el.options) { const d = Math.abs(+o.value - v); if (d < bd) { bd = d; best = o.value; } } el.value = best; } }
@@ -1735,7 +1737,7 @@ function openOpts() { $('gGpu').textContent = 'Carte graphique : ' + gpuShort(GP
   $('oGear').value = S.gear; $('oAssist').value = S.assist; $('oDiff').value = S.diff; $('oSound').value = S.sound; $('oMusic').value = S.music; $('oAbs').value = S.abs; $('oTc').value = S.tc; $('oFps').value = S.fps; for (let i = 0; i < 4; i++) { $('fov' + i).value = S.fov[i]; $('fovV' + i).textContent = S.fov[i] + '°'; } $('oOpts').classList.add('on'); }
 $('bOpts').onclick = openOpts; $('pOpts').onclick = openOpts;
 $('oClose').onclick = () => { const oldLQ = lobbyQ(), oldMat = GX.mat, oldSh = GX.shadow;
-  for (const k of GFX_KEYS) GX[k] = +$(GFX_IDS[k]).value; GX.preset = formPreset(); GX.cap = +$('gCap').value; GX.hint = +$('gHint').value; GX.auto = false; S.qual = lobbyQ();
+  for (const k of GFX_KEYS) GX[k] = +$(GFX_IDS[k]).value; GX.preset = formPreset(); if (GX.preset === 5) GX.preset = 0; GX.cap = +$('gCap').value; GX.hint = +$('gHint').value; GX.auto = false; S.qual = lobbyQ();
   if ((oldSh === 1) !== (GX.shadow === 1)) renderer.shadowMap.type = GX.shadow === 1 ? THREE.PCFShadowMap : THREE.PCFSoftShadowMap;
   if (state === 'menu' && (oldLQ !== lobbyQ() || oldMat !== GX.mat || (oldSh === 1) !== (GX.shadow === 1))) { try { const old = showroom; matCache.clear(); showroom = buildShowroom(); showroomCar(); disposeScene(old); show(curView); } catch (e) { console.warn(e); } }
   S.gear = $('oGear').value; S.assist = +$('oAssist').value; S.diff = +$('oDiff').value; S.sound = +$('oSound').value; { const om = S.music; S.music = +$('oMusic').value; if (om !== S.music && (state === 'race' || state === 'done')) musicGo(); } S.abs = +$('oAbs').value; S.tc = +$('oTc').value; S.fps = +$('oFps').value; for (let i = 0; i < 4; i++) S.fov[i] = +$('fov' + i).value;

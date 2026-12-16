@@ -142,7 +142,7 @@
     scene.traverse(o => { if (o.isHemisphereLight) hemiL = o; });
     if (world && w.rain) world.traverse(o => { if (o.userData && o.userData.dk === 'road' && o.material) { const m = o.material; m.color.multiplyScalar(0.7); if ('roughness' in m) { m.roughness = 0.28; m.metalness = 0.05; m.envMapIntensity = 1.1; } m.needsUpdate = true; } });
     if (w.rain) {
-      const dens = gx ? gx.dens : 1, N = Math.round(Math.max(1500, 6500 * Math.min(1.2, dens)) * Math.min(1.4, w.rain));
+      const dens = gx ? gx.dens : 1, N = Math.round(Math.max(dens > 0 ? 1500 : 400 /*GFX-MINI*/, 6500 * Math.min(1.2, dens)) * Math.min(1.4, w.rain));
       const a = new Float32Array(N * 8), p = new Float32Array(N * 6);
       for (let i = 0; i < N; i++) { const x = Math.random(), y = Math.random(), z = Math.random(); a.set([x, y, z, 0, x, y, z, 1], i * 8); }
       const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(p, 3)); g.setAttribute('a', new THREE.BufferAttribute(a, 4));
