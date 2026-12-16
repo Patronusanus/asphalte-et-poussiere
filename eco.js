@@ -477,9 +477,11 @@ function pushNet() { const N = NETR(); if (N.api && N.nroom) N.api.pushInfo(); }
 
 // ======================= Auras en course =======================
 const AV = { list: [], t: 0 };
+// AURA-FINE (2026-12-16) : pellicule fine collée à la carrosserie (quelques mm), presque invisible de face,
+// liseré coloré sur les contours (fresnel ^3) + très légère teinte d'ensemble. Plus de grosse bulle ni de halos.
 const auraVS = `uniform float th; varying float vF; void main(){ vec3 p = position + normal * th; vec4 mv = modelViewMatrix * vec4(p, 1.0);
   vec3 n = normalize(normalMatrix * normal); vec3 v = normalize(-mv.xyz); vF = 1.0 - abs(dot(n, v)); gl_Position = projectionMatrix * mv; }`;
-const auraFS = `uniform vec3 col; uniform float k; varying float vF; void main(){ float a = clamp(pow(vF, 0.9) * k * 0.8, 0.0, 1.0); gl_FragColor = vec4(col * a, a); }`;
+const auraFS = `uniform vec3 col; uniform float k; uniform float base; varying float vF; void main(){ float a = clamp(pow(vF, 2.5) * k + base, 0.0, 1.0); gl_FragColor = vec4(col * a, a); }`;
 let glowTex = null;
 function glow() { if (glowTex) return glowTex; const c = document.createElement('canvas'); c.width = c.height = 64; const g = c.getContext('2d'), gr = g.createRadialGradient(32, 32, 0, 32, 32, 32);
   gr.addColorStop(0, 'rgba(255,255,255,1)'); gr.addColorStop(0.4, 'rgba(255,255,255,.45)'); gr.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = gr; g.fillRect(0, 0, 64, 64); return glowTex = new THREE.CanvasTexture(c); }
@@ -488,19 +490,20 @@ function attachAura(c, id) {
   const mesh = c.mesh, pos = mesh.position.clone(), q = mesh.quaternion.clone();
   mesh.position.set(0, 0, 0); mesh.quaternion.identity(); mesh.updateMatrixWorld(true);
   const box = new THREE.Box3().setFromObject(mesh); mesh.position.copy(pos); mesh.quaternion.copy(q); mesh.updateMatrixWorld(true);
-  const col = new THREE.Color(A.col), u = { th: { value: 0.05 }, col: { value: col.clone() }, k: { value: 0.6 } };
-  const mat = new THREE.ShaderMaterial({ uniforms: u, vertexShader: auraVS, fragmentShader: auraFS, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.BackSide });
+  const col = new THREE.Color(A.col), u = { col: { value: col.clone() }, k: { value: 0.35 }, base: { value: 0.03 } }, _ws = new THREE.Vector3();
+  const mkMat = sc => new THREE.ShaderMaterial({ uniforms: { th: { value: 0.006 / sc }, col: u.col, k: u.k, base: u.base }, vertexShader: auraVS, fragmentShader: auraFS,
+    transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.FrontSide, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
   const shells = [], body = (mesh.userData.glb && mesh.userData.glb.visible) ? mesh.userData.glb : (mesh.userData.body || mesh);
   const parts = []; body.traverse(o => { if (o.isMesh && !o.userData.aura && o.geometry && o.geometry.attributes.normal && o.visible && o.geometry.attributes.position.count > 20) parts.push(o); });
-  for (const o of parts) { const s = new THREE.Mesh(o.geometry, mat); s.renderOrder = 5; s.frustumCulled = false; s.userData.aura = 1; o.add(s); shells.push(s); }
+  for (const o of parts) { o.getWorldScale(_ws); const sc = Math.max(1e-4, (Math.abs(_ws.x) + Math.abs(_ws.y) + Math.abs(_ws.z)) / 3); const s = new THREE.Mesh(o.geometry, mkMat(sc)); s.renderOrder = 5; s.frustumCulled = false; s.userData.aura = 1; o.add(s); shells.push(s); }
   // néon au sol
   const W2 = box.max.x - box.min.x, L = box.max.z - box.min.z;
   const pm = new THREE.MeshBasicMaterial({ map: glow(), color: col.clone(), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending });
-  const pad = new THREE.Mesh(new THREE.PlaneGeometry(W2 * 1.9, L * 1.35).rotateX(-Math.PI / 2), pm); pad.position.set(0, box.min.y + 0.04, (box.min.z + box.max.z) / 2); pad.renderOrder = 4; mesh.add(pad);
+  const pad = new THREE.Mesh(new THREE.PlaneGeometry(W2 * 1.5, L * 1.15).rotateX(-Math.PI / 2), pm); pad.position.set(0, box.min.y + 0.04, (box.min.z + box.max.z) / 2); pad.renderOrder = 4; mesh.add(pad);
   // flammes d'aura : halos doux autour de la caisse (style anime)
   const fl = [], fm = new THREE.SpriteMaterial({ map: glow(), color: col.clone(), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending });
   const cx = (box.min.x + box.max.x) / 2, cy = box.min.y + (box.max.y - box.min.y) * 0.55;
-  for (let i = 0; i < 7; i++) { const z = box.min.z + (box.max.z - box.min.z) * (i / 6), sp2 = new THREE.Sprite(fm.clone()); const s = (box.max.x - box.min.x) * (1.25 + 0.35 * Math.sin(i * 2.1));
+  for (let i = 0; i < 0; i++) { const z = box.min.z + (box.max.z - box.min.z) * (i / 6), sp2 = new THREE.Sprite(fm.clone()); const s = (box.max.x - box.min.x) * (1.25 + 0.35 * Math.sin(i * 2.1));
     sp2.position.set(cx + (i % 2 ? 0.25 : -0.25), cy + (i % 3) * 0.12, z); sp2.userData.s = s; sp2.scale.setScalar(s); sp2.renderOrder = 4; mesh.add(sp2); fl.push(sp2); }
   // traînées lumineuses depuis l'arrière (feux et bas de caisse)
   const H = box.max.y - box.min.y, rz = box.min.z + 0.05;
@@ -511,13 +514,13 @@ function attachAura(c, id) {
     g.setAttribute('position', new THREE.BufferAttribute(P, 3)); g.setAttribute('color', new THREE.BufferAttribute(C, 3)); g.setIndex(idx);
     const m = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide }));
     m.frustumCulled = false; m.renderOrder = 6; mesh.parent.add(m);
-    return { an, m, P, C, pts: [], w: 0.06 };
+    return { an, m, P, C, pts: [], w: 0.02 };
   });
   // étincelles (auras premium)
   let sp = null;
-  if (A.spark) { const n = 90, g = new THREE.BufferGeometry(), P = new Float32Array(n * 3).fill(0), V = new Float32Array(n * 3), life = new Float32Array(n);
+  if (A.spark) { const n = 40, g = new THREE.BufferGeometry(), P = new Float32Array(n * 3).fill(0), V = new Float32Array(n * 3), life = new Float32Array(n);
     g.setAttribute('position', new THREE.BufferAttribute(P, 3));
-    const m = new THREE.Points(g, new THREE.PointsMaterial({ map: glow(), color: col.clone(), size: 0.35, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }));
+    const m = new THREE.Points(g, new THREE.PointsMaterial({ map: glow(), color: col.clone(), size: 0.12, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }));
     m.frustumCulled = false; mesh.parent.add(m); sp = { m, P, V, life, n, i: 0, acc: 0 }; }
   AV.list.push({ c: c, A, u, shells, pad, pm, trails, sp, col, box, fl, lastS: 0 });
 }
@@ -530,25 +533,25 @@ function auraFrame(dt) {
     const v = Math.abs(c.speed || 0), lat = Math.sqrt(Math.max(0, v * v - (c.lon || 0) * (c.lon || 0)));
     const heat = clamp((v - 12) / 35, 0, 1) * 0.75 + clamp(lat / 8, 0, 1) * 0.6;
     a.lastS += (heat - a.lastS) * Math.min(1, dt * 3);
-    const h = a.lastS, pulse = 0.85 + 0.15 * Math.sin(AV.t * 9 + c.p.x);
+    const h = a.lastS, pulse = 0.94 + 0.06 * Math.sin(AV.t * 4 + c.p.x);
     if (a.A.rainbow) { a.col.setHSL((AV.t * 0.25) % 1, 1, 0.6); a.u.col.value.copy(a.col); a.pm.color.copy(a.col); if (a.sp) a.sp.m.material.color.copy(a.col); }
     // pas de halo quand la caméra est dans la voiture (capot, cockpit)
     const inside = cam.position.distanceTo(mesh.position) < 3.2;
-    a.u.k.value = (0.55 + h * 1.6) * pulse; a.u.th.value = 0.09 + h * 0.13;
+    a.u.k.value = (0.6 + h * 0.45) * pulse; a.u.base.value = 0.05 + h * 0.04;
     for (let i = 0; i < a.fl.length; i++) { const f = a.fl[i], fl = 0.75 + 0.25 * Math.sin(AV.t * (11 + i * 3) + i * 1.7); f.material.opacity = (0.1 + h * 0.4) * fl * (inside ? 0.25 : 1); f.scale.setScalar(f.userData.s * (0.85 + h * 0.5) * fl); if (a.A.rainbow) f.material.color.copy(a.col); }
     for (const s of a.shells) s.visible = !inside;
-    a.pm.opacity = 0.35 + h * 0.65;
+    a.pm.opacity = (0.16 + h * 0.2) * (inside ? 0.5 : 1);
     // traînées
     mesh.updateMatrixWorld(); _up.set(0, 1, 0).applyQuaternion(mesh.quaternion);
     for (const t of a.trails) {
       _v.copy(t.an).applyMatrix4(mesh.matrixWorld); t.pts.unshift(_v.clone()); if (t.pts.length > 18) t.pts.pop();
       const n = t.pts.length, P = t.P, C = t.C, k = h > 0.05 ? h : 0;
-      for (let j = 0; j < 18; j++) { const p = t.pts[Math.min(j, n - 1)], f = (1 - j / 17) * (1 - j / 17) * k * 1.6, w = t.w * (1 - j / 22);
+      for (let j = 0; j < 18; j++) { const p = t.pts[Math.min(j, n - 1)], f = (1 - j / 17) * (1 - j / 17) * k * 0.6, w = t.w * (1 - j / 22);
         P[j * 6] = p.x + _up.x * w; P[j * 6 + 1] = p.y + _up.y * w; P[j * 6 + 2] = p.z + _up.z * w; P[j * 6 + 3] = p.x - _up.x * w; P[j * 6 + 4] = p.y - _up.y * w; P[j * 6 + 5] = p.z - _up.z * w;
         for (let q = 0; q < 2; q++) { C[j * 6 + q * 3] = a.col.r * f; C[j * 6 + q * 3 + 1] = a.col.g * f; C[j * 6 + q * 3 + 2] = a.col.b * f; } }
       t.m.geometry.attributes.position.needsUpdate = true; t.m.geometry.attributes.color.needsUpdate = true;
     }
-    if (a.sp) { const s = a.sp; s.acc += dt * h * 80;
+    if (a.sp) { const s = a.sp; s.acc += dt * h * 25;
       while (s.acc > 1) { s.acc--; const i = s.i = (s.i + 1) % s.n; _w.set(a.box.min.x + Math.random() * (a.box.max.x - a.box.min.x), a.box.min.y + 0.1 + Math.random() * 0.4, a.box.min.z).applyMatrix4(mesh.matrixWorld);
         s.P[i * 3] = _w.x; s.P[i * 3 + 1] = _w.y; s.P[i * 3 + 2] = _w.z; s.V[i * 3] = (c.v ? c.v.x : 0) * 0.4 + (Math.random() - 0.5) * 3; s.V[i * 3 + 1] = 1 + Math.random() * 2.5; s.V[i * 3 + 2] = (c.v ? c.v.z : 0) * 0.4 + (Math.random() - 0.5) * 3; s.life[i] = 0.7; }
       for (let i = 0; i < s.n; i++) { if (s.life[i] <= 0) { s.P[i * 3 + 1] = -1e4; continue; } s.life[i] -= dt; s.V[i * 3 + 1] -= 6 * dt; s.P[i * 3] += s.V[i * 3] * dt; s.P[i * 3 + 1] += s.V[i * 3 + 1] * dt; s.P[i * 3 + 2] += s.V[i * 3 + 2] * dt; }

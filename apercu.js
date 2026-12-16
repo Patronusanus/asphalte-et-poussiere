@@ -108,7 +108,7 @@ const AVS = `uniform float th; varying float vF; varying vec3 vW; void main(){ v
   vec4 mv = viewMatrix * w; vec3 n = normalize(normalMatrix * normal); vec3 v = normalize(-mv.xyz); vF = 1.0 - abs(dot(n, v)); gl_Position = projectionMatrix * mv; }`;
 const AFS = `uniform vec3 col; uniform float k; uniform float rb; uniform float t; varying float vF; varying vec3 vW;
   void main(){ vec3 c = col; if (rb > 0.5) { float h = fract(vW.x * 0.16 + vW.y * 0.3 + vW.z * 0.11 + t); c = clamp(abs(mod(h * 6.0 + vec3(0.0, 4.0, 2.0), 6.0) - 3.0) - 1.0, 0.0, 1.0); }
-  float a = clamp(pow(vF, 1.1) * k, 0.0, 1.0); gl_FragColor = vec4(c * a, a); }`;
+  float a = clamp(pow(vF, 2.5) * k + 0.06, 0.0, 1.0); gl_FragColor = vec4(c * a, a); }`;
 const AU = { col: { value: new THREE.Color() }, k1: { value: 1 }, k2: { value: 0.5 }, rb: { value: 0 }, t: { value: 0 } };
 let padTex = null;
 function auraRig(m) {
@@ -118,9 +118,9 @@ function auraRig(m) {
   m.holder.traverse(o => { if (o.isMesh && o.visible && o.geometry && o.geometry.attributes.normal && o.geometry.attributes.position.count > 20) meshes.push(o); });
   for (const o of meshes) {
     o.getWorldScale(ws); const sc = Math.max(1e-4, (Math.abs(ws.x) + Math.abs(ws.y) + Math.abs(ws.z)) / 3);
-    for (const [th, kk] of [[0.035, AU.k1], [0.11, AU.k2]]) {
+    for (const [th, kk] of [[0.006, AU.k1]]) { // pellicule fine, comme en course
       const mat = new THREE.ShaderMaterial({ uniforms: { th: { value: th / sc }, col: AU.col, k: kk, rb: AU.rb, t: AU.t }, vertexShader: AVS, fragmentShader: AFS,
-        transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.BackSide });
+        transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.FrontSide, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
       const s = new THREE.Mesh(o.geometry, mat); s.renderOrder = 5; s.frustumCulled = false; s.visible = false; o.add(s); shells.push(s);
     }
   }
@@ -134,8 +134,8 @@ function auraOn(m, A, t, on) {
   const r = auraRig(m); for (const s of r.shells) s.visible = on; r.pad.visible = on; shadow.visible = !on;
   if (!on) return;
   const pulse = 0.9 + 0.1 * Math.sin(t * 5);
-  AU.col.value.set(A.col); AU.rb.value = A.rainbow ? 1 : 0; AU.t.value = t * 0.25; AU.k1.value = 1.7 * pulse; AU.k2.value = 0.8 * pulse;
-  r.pad.material.color.set(A.rainbow ? hsl(t * 90) : A.col); r.pad.material.opacity = 0.75;
+  AU.col.value.set(A.col); AU.rb.value = A.rainbow ? 1 : 0; AU.t.value = t * 0.25; AU.k1.value = 0.9 * pulse;
+  r.pad.material.color.set(A.rainbow ? hsl(t * 90) : A.col); r.pad.material.opacity = 0.35;
 }
 const hsl = (h, l = 60) => `hsl(${((h % 360) + 360) % 360},100%,${l}%)`;
 const rgba = (hex, a) => { const c = new THREE.Color(hex); return `rgba(${c.r * 255 | 0},${c.g * 255 | 0},${c.b * 255 | 0},${a})`; };
@@ -214,7 +214,7 @@ function artCanvas() { if (!art) { art = document.createElement('canvas'); art.w
 function auraFrame(g, m, A, t, yaw) {
   bg(g, A, t); auraOn(m, A, t, true); frame(m, yaw, 0.96); auraOn(m, A, t, false);
   // halo autour de la silhouette (ombre portée colorée du rendu), puis la voiture nette par-dessus
-  g.save(); g.shadowColor = A.rainbow ? hsl(t * 60 + 200) : A.col; g.shadowBlur = 26; g.globalAlpha = 0.9; g.drawImage(R.domElement, 0, 0); g.shadowBlur = 10; g.drawImage(R.domElement, 0, 0); g.restore();
+  g.save(); g.shadowColor = A.rainbow ? hsl(t * 60 + 200) : A.col; g.shadowBlur = 9; g.globalAlpha = 0.55; g.drawImage(R.domElement, 0, 0); g.restore();
   g.drawImage(R.domElement, 0, 0); fg(g, A, t);
 }
 function showCar() { const s = G.sel && G.sel(); return (s && s.car && s.car.id) || 'kaze'; }
