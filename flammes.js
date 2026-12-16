@@ -165,7 +165,10 @@ function loop() {
         const snd = (function () { try { return JSON.parse(localStorage.getItem('ap_opts') || '{}').sound; } catch (e) { return 1; } })();
         if (snd !== 0) for (const e of evs) ES().popAt(AU.ctx, AU.master, AU.noise, e.k * 0.8, dist); }
     }
-    for (const e of evs) fire(S, e.k);
+    // flammes rares : seulement sur les grosses détonations, avec un temps de repos entre deux (Lucas : « elles doivent être plus rares »)
+    S.cd = (S.cd || 0) - dt;
+    for (const e of evs) { if (S.cd > 0 || e.kind === 'crackle' || e.kind === 'limiter' || e.k < 0.7) continue;
+      if (Math.random() < (e.kind === 'al' ? 0.18 : e.kind === 'shift' ? 0.3 : 0.4)) { fire(S, e.k); S.cd = 1.6 + Math.random() * 2.5; } }
     if (!S.fx) continue;
     for (const f of S.fx.tips) {
       if (f.life <= 0) { if (f.o.visible) f.o.visible = false; continue; }

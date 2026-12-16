@@ -98,6 +98,7 @@ function myInfo() {
   if (N.host) { o.m = sl.mode ? sl.mode.id : 'course'; o.mp = sl.map ? sl.map.id : ''; o.ct = ctOn() ? 1 : 0; }
   if (window.ECOH) Object.assign(o, ECOH.info()); // rang et aura
   if (window.NetModels) Object.assign(o, NetModels.info(o.c)); /*NETMODEL*/ // modèle .glb importé
+  if (window.Custo) Object.assign(o, window.Custo.info(o.c)); /*CUSTO*/ // look esthétique
   return o;
 }
 function ctOn() { return $('nCt').value !== '0'; } // MULTI8 : contacts entre joueurs (choix de l'hôte)
@@ -228,7 +229,7 @@ NETH.arrange = (list, player, Car) => {
     if (peer === N.me) { out.push(player); continue; }
     const p = N.peers.find(x => x.peer === peer); if (!p || !p.presence.p) continue;
     const spec = safeSpec(p.presence.p.c), c = new Car(spec, safeCol(p.presence.p.k, spec), false);
-    c.remote = true; c.netPeer = peer; c.netName = String(p.presence.p.n || 'Pote').slice(0, 16); c.netScore = 0;
+    c.remote = true; c.netLook = p.presence.p.cu; /*CUSTO*/ c.netPeer = peer; c.netName = String(p.presence.p.n || 'Pote').slice(0, 16); c.netScore = 0;
     remOf(peer).car = c; out.push(c);
   }
   if (!out.includes(player)) out.unshift(player);

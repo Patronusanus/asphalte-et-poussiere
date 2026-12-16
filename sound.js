@@ -63,9 +63,9 @@ class Backfire {
     if (this.seqN > 0) { this.seqT -= dt; if (this.seqT <= 0) { out.push({ k: 0.45 + R() * 0.6, kind: 'lift' }); this.seqN--; this.seqT = 0.04 + R() * 0.1; } }
     if (thr >= 0.25) this.seqN = Math.min(this.seqN, 0);
     // crépitement en décélération moteur
-    if (thr < 0.1 && hi > 0.5 && this.cool <= 0 && R() < dt * 1.4 * tn.pops * (hi - 0.4)) { out.push({ k: 0.25 + R() * 0.35, kind: 'crackle' }); this.cool = 0.05; }
+    if (thr < 0.1 && hi > 0.5 && this.cool <= 0 && R() < dt * 0.8 * tn.pops * (hi - 0.4)) { out.push({ k: 0.25 + R() * 0.35, kind: 'crackle' }); this.cool = 0.05; }
     // anti-lag : grosses détonations dès qu'on lâche (rallye)
-    if (tn.al && thr < 0.15 && hi > 0.38 && this.cool <= 0 && R() < dt * 4.5) { out.push({ k: 0.7 + R() * 0.5, kind: 'al' }); this.cool = 0.07; }
+    if (tn.al && thr < 0.15 && hi > 0.38 && this.cool <= 0 && R() < dt * 2.2) { out.push({ k: 0.7 + R() * 0.5, kind: 'al' }); this.cool = 0.07; }
     // rupteur
     if (thr > 0.8 && hi > 0.985 && this.cool <= 0 && R() < dt * 5 * Math.min(2, tn.pops)) { out.push({ k: 0.35 + R() * 0.3, kind: 'limiter' }); this.cool = 0.08; }
     this.pThr = thr; this.pGear = gear; this.pRpm = rpm;
@@ -131,31 +131,40 @@ class EngineSound {
     if (tn.exh) { const pk = ctx.createBiquadFilter(); pk.type = 'peaking'; pk.frequency.value = type === 'v8' ? 180 : 260; pk.Q.value = 1.1; pk.gain.value = 1.8 * tn.exh; node.connect(pk); node = pk; } // grondement de ligne
     node.connect(this.out);
     this.layers = [];
-    let seed = 1;
-    for (const r of this.rpms) for (const on of [true, false]) {
-      const src = ctx.createBufferSource(); src.buffer = makeLayer(ctx, prof, r, on, 1234 + seed++ * 77, tn.open); src.loop = true;
-      const g = ctx.createGain(); g.gain.value = 0; src.connect(g); g.connect(this.tone); src.start(ctx.currentTime + Math.random() * 0.05);
-      this.layers.push({ src, g, rpm: r, on });
-    }
+    // VRAI-SON : enregistrement réel du moteur (sons.js) ; sinon couches procédurales
+    const RS = window.RealSounds, setName = RS && RS.setFor(spec); this.real = !!setName; this.dead = false;
+    if (setName) RS.loadSet(ctx, setName).then(r => { if (this.dead) return; if (r) this.ge = new RS.GrainEngine(ctx, this.tone, r.set, r.buf); else { this.real = false; this.buildLayers(); } });
+    else this.buildLayers();
+    if (RS) { const F = RS.FX; this.fx = {};
+      for (const k of ['pops', 'bov', 'turbo', 'shift', 'antilag']) if (F[k]) RS.buffer(ctx, F[k].file).then(b => { if (b) this.fx[k] = b; }); }
     const nb = ctx.createBuffer(1, ctx.sampleRate * 0.5, ctx.sampleRate), nd = nb.getChannelData(0); for (let i = 0; i < nd.length; i++) nd[i] = Math.random() * 2 - 1; this.noise = nb;
     // admission : souffle d'aspiration (filtre conique / cornets), monte avec la charge et le régime
-    if (tn.adm || tn.turbo || tn.ic) {
+    if (!this.real && (tn.adm || tn.turbo || tn.ic)) {
       const s = ctx.createBufferSource(); s.buffer = nb; s.loop = true; const f = this.admF = ctx.createBiquadFilter(); f.type = 'bandpass'; f.Q.value = 1.6 + tn.adm; f.frequency.value = 400;
       const g = this.admG = ctx.createGain(); g.gain.value = 0; s.connect(f); f.connect(g); g.connect(this.out); s.start(); this.admS = s;
       this.admK = 0.05 * tn.adm + 0.02 * tn.ic + 0.015 * tn.turbo;
     }
     // turbo : sifflement + soupape de décharge (plus gros turbo = sifflement plus grave et plus fort)
     this.turbo = !!spec.turbo;
-    if (this.turbo) {
+    if (this.turbo && !this.real) {
       this.wh = ctx.createOscillator(); this.wh.type = 'sine'; this.wh.frequency.value = 3000;
       this.whG = ctx.createGain(); this.whG.gain.value = 0; this.wh.connect(this.whG); this.whG.connect(this.out); this.wh.start();
       this.whK = 0.035 * (1 + 0.55 * tn.turbo + 0.2 * tn.ic); this.whF = 1800 - 280 * tn.turbo; this.whS = 4200 - 500 * tn.turbo;
     }
     // boîte à crabots (pignons droits) : sifflement mécanique proportionnel au régime
-    if (tn.box >= 2) { this.gw = ctx.createOscillator(); this.gw.type = 'triangle'; this.gwG = ctx.createGain(); this.gwG.gain.value = 0; this.gw.connect(this.gwG); this.gwG.connect(this.out); this.gw.start(); }
+    if (tn.box >= 2 && !this.real) { this.gw = ctx.createOscillator(); this.gw.type = 'triangle'; this.gwG = ctx.createGain(); this.gwG.gain.value = 0; this.gw.connect(this.gwG); this.gwG.connect(this.out); this.gw.start(); }
     this.boost = 0; this.prevThr = 0; this.popT = 0; this.pRpm = 0;
     this.vol = prof.vol * tn.loud;
     this.bf = new Backfire(tn); this.popQ = []; // pétarades à afficher (flammes.js les consomme)
+  }
+  buildLayers() {
+    const ctx = this.ctx, prof = this.prof, tn = this.tn;
+    let seed = 1;
+    for (const r of this.rpms) for (const on of [true, false]) {
+      const src = ctx.createBufferSource(); src.buffer = makeLayer(ctx, prof, r, on, 1234 + seed++ * 77, tn.open); src.loop = true;
+      const g = ctx.createGain(); g.gain.value = 0; src.connect(g); g.connect(this.tone); src.start(ctx.currentTime + Math.random() * 0.05);
+      this.layers.push({ src, g, rpm: r, on });
+    }
   }
   burst(freq, q, dur, gain, type, when) {
     const c = this.ctx, s = c.createBufferSource(); s.buffer = this.noise; const f = c.createBiquadFilter(); f.type = type || 'bandpass'; f.frequency.value = freq; f.Q.value = q;
@@ -163,7 +172,9 @@ class EngineSound {
     s.connect(f); f.connect(g); g.connect(this.out); s.start(t, Math.random() * 0.3); s.stop(t + dur + 0.05);
   }
   backfire(k) { // détonation dans la ligne : coup sourd + claquement sec (plus fort avec une ligne libre)
-    const o = 1 + 0.35 * this.tn.exh;
+    const o = 1 + 0.35 * this.tn.exh, RS = window.RealSounds;
+    if (this.fx && this.fx.pops) { const P = RS.FX.pops; RS.oneShot(this.ctx, this.out, this.fx.pops, k > 0.55 ? P.big : P.small, (k > 0.55 ? 0.9 : 0.6) * Math.min(1.2, k + 0.3) * o); return; }
+    if (this.real) return;
     this.burst(140 + Math.random() * 160, 1.1, 0.07 + 0.06 * k, 0.75 * k * o, 'lowpass');
     this.burst(1800 + Math.random() * 1500, 0.7, 0.025 + 0.02 * k, 0.35 * k * o, 'highpass');
   }
@@ -175,40 +186,51 @@ class EngineSound {
     // poids des couches : interpolation entre les deux régimes encadrants, et entre charge / lever de pied
     const R = this.rpms; let i = 0; while (i < R.length - 2 && rpm > R[i + 1]) i++;
     const x = clamp((rpm - R[i]) / (R[i + 1] - R[i]), 0, 1);
+    if (this.ge) this.ge.update(rpm, load, true);
     for (const L of this.layers) {
       const k = this.rpms.indexOf(L.rpm); let w = k === i ? Math.cos(x * Math.PI / 2) : k === i + 1 ? Math.sin(x * Math.PI / 2) : 0;
       w *= L.on ? 0.35 + 0.65 * load : 1 - load * 0.9;
       L.g.gain.setTargetAtTime(w * (L.on ? 1 : 0.7 + 0.15 * tn.exh), t, 0.03);
       L.src.playbackRate.setTargetAtTime(clamp(rpm / L.rpm, 0.3, 3), t, 0.015);
     }
-    this.tone.frequency.setTargetAtTime(1400 + load * 5000 + rpm * 0.3 + tn.open * 900, t, 0.05);
+    this.tone.frequency.setTargetAtTime(this.real ? 4500 + load * 9000 + tn.open * 3000 : 1400 + load * 5000 + rpm * 0.3 + tn.open * 900, t, 0.05);
     if (this.admG) { this.admF.frequency.setTargetAtTime(260 + rpm * 0.09 + this.boost * 400, t, 0.05);
       this.admG.gain.setTargetAtTime(this.admK * load * (0.3 + 0.7 * clamp(rpm / red, 0, 1)), t, 0.04); }
     if (this.gw) { this.gw.frequency.setTargetAtTime(rpm / 60 * 19, t, 0.03); this.gwG.gain.setTargetAtTime(0.004 + 0.012 * clamp(rpm / red, 0, 1) * (0.4 + 0.6 * load), t, 0.05); }
     if (this.turbo) {
       const target = load * clamp((rpm - red * (0.3 + 0.06 * tn.turbo)) / (red * 0.35), 0, 1);
       this.boost += (target - this.boost) * Math.min(1, dt * (target > this.boost ? 2.2 / (1 + 0.25 * tn.turbo) : 6));
-      this.wh.frequency.setTargetAtTime(this.whF + this.boost * this.whS + rpm * 0.25, t, 0.05);
-      this.whG.gain.setTargetAtTime(this.boost * this.whK, t, 0.05);
-      if (this.prevThr > 0.6 && thr < 0.2 && this.boost > 0.45) {
+      if (this.wh) { this.wh.frequency.setTargetAtTime(this.whF + this.boost * this.whS + rpm * 0.25, t, 0.05); this.whG.gain.setTargetAtTime(this.boost * this.whK, t, 0.05); }
+      else if (this.fx && this.fx.turbo) { // sifflement réel : boucle prise dans un enregistrement de turbo
+        if (!this.tl) { const F = window.RealSounds.FX.turbo; this.tl = window.RealSounds.loopNode(this.ctx, this.out, this.fx.turbo, F.loop[0], F.loop[1]); }
+        this.tl.g.gain.setTargetAtTime(this.boost * 0.35 * (1 + 0.45 * tn.turbo + 0.15 * tn.ic), t, 0.06); this.tl.s.playbackRate.setTargetAtTime(0.7 + this.boost * 0.5 + rpm / red * 0.25 - 0.05 * tn.turbo, t, 0.06); }
+      if (this.prevThr > 0.6 && thr < 0.2 && this.boost > 0.45 && this.fx && this.fx.bov) window.RealSounds.oneShot(this.ctx, this.out, this.fx.bov, window.RealSounds.FX.bov.s, (0.5 + 0.15 * tn.turbo + 0.1 * tn.ic) * this.boost, 1.08 - 0.06 * tn.turbo);
+      else if (this.prevThr > 0.6 && thr < 0.2 && this.boost > 0.45 && !this.real) {
         if (tn.turbo >= 2 && !tn.al) { for (let n = 0; n < 5; n++) this.burst(900 + n * 60, 2, 0.05, 0.16 * this.boost * (1 - n * 0.15), 'bandpass', t + n * 0.065); } // flutter du compresseur (« stututu »)
         else this.burst(2600 - 250 * tn.turbo, 0.8, 0.35 + 0.08 * tn.turbo, (0.18 + 0.06 * tn.turbo + 0.04 * tn.ic) * this.boost); // pschiit
       }
     }
+    if (tn.al && this.fx && this.fx.antilag) { const F = window.RealSounds.FX.antilag;
+      if (!this.alN) this.alN = window.RealSounds.loopNode(this.ctx, this.out, this.fx.antilag, F.loop[0], F.loop[1]);
+      this.alN.g.gain.setTargetAtTime(thr < 0.25 && rpm > red * 0.4 ? 0.35 : 0, t, thr < 0.25 ? 0.04 : 0.08); }
     // pas de passage : petit claquement mécanique de la boîte (crabots = sec)
     const G = window.__game, pl = G && G.player, own = pl && pl.spec === this.spec;
     const gear = own ? pl.gear : 0, thrRaw = own && pl.inp ? (pl.gear === -1 ? pl.inp.brk : pl.inp.thr) : thr;
-    if (own && this.pGear && gear !== this.pGear && gear > 0) this.burst(tn.box >= 2 ? 3200 : 1500, 1.5, tn.box >= 2 ? 0.03 : 0.05, tn.box >= 2 ? 0.12 : 0.05, 'bandpass');
+    if (own && this.pGear && gear !== this.pGear && gear > 0 && this.fx && this.fx.shift) window.RealSounds.oneShot(this.ctx, this.out, this.fx.shift, window.RealSounds.FX.shift.s, tn.box >= 2 ? 0.6 : 0.3);
+    else if (own && this.pGear && gear !== this.pGear && gear > 0 && !this.real) this.burst(tn.box >= 2 ? 3200 : 1500, 1.5, tn.box >= 2 ? 0.03 : 0.05, tn.box >= 2 ? 0.12 : 0.05, 'bandpass');
     this.pGear = gear;
     // pétarades (lever de pied, passages, anti-lag, rupteur) : le son, et la file pour les flammes
     for (const ev of this.bf.update(rpm, red, thrRaw, own ? gear : 1, dt)) { this.backfire(ev.k); this.popQ.push(ev); if (this.popQ.length > 12) this.popQ.shift(); }
     // petits crépitements de fond au lever de pied à haut régime
     this.popT -= dt;
-    if (thr < 0.1 && rpm > red * 0.55 && this.popT <= 0 && Math.random() < dt * (this.spec.cat === 'rally' || this.spec.cat === 'drift' ? 9 : 4) * (1 + 0.5 * tn.exh)) {
-      this.burst(180 + Math.random() * 220, 1.2, 0.06 + Math.random() * 0.06, 0.5 * (1 + 0.2 * tn.exh), 'lowpass'); this.popT = 0.05; }
+    const FLm = window.Flammes && window.Flammes.FL, crack = !this.real || tn.exh >= 1 || tn.al || !FLm || FLm[this.spec.id];
+    if (crack && thr < 0.1 && rpm > red * 0.55 && this.popT <= 0 && Math.random() < dt * (this.spec.cat === 'rally' || this.spec.cat === 'drift' ? 9 : 4) * (this.real ? 0.25 : 1) * (1 + 0.5 * tn.exh)) {
+      if (this.fx && this.fx.pops) window.RealSounds.oneShot(this.ctx, this.out, this.fx.pops, window.RealSounds.FX.pops.small, 0.3 * (1 + 0.3 * tn.exh));
+      else if (!this.real) this.burst(180 + Math.random() * 220, 1.2, 0.06 + Math.random() * 0.06, 0.5 * (1 + 0.2 * tn.exh), 'lowpass');
+      this.popT = this.real ? 0.25 : 0.05; }
     this.prevThr = thr;
   }
-  dispose() { for (const L of this.layers) { try { L.src.stop(); } catch (e) {} } for (const o of [this.wh, this.gw, this.admS]) if (o) try { o.stop(); } catch (e) {} this.out.disconnect(); this.popQ.length = 0; }
+  dispose() { this.dead = true; if (this.ge) this.ge.dispose(); if (this.tl) try { this.tl.s.stop(); } catch (e) {} if (this.alN) try { this.alN.s.stop(); } catch (e) {} for (const L of this.layers) { try { L.src.stop(); } catch (e) {} } for (const o of [this.wh, this.gw, this.admS]) if (o) try { o.stop(); } catch (e) {} this.out.disconnect(); this.popQ.length = 0; }
 }
 
 // pétarade d'une autre voiture (IA, adversaire en ligne) : atténuée par la distance

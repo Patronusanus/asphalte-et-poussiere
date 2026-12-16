@@ -515,6 +515,7 @@ function attachGLB(root, spec, color, P, d) {
   const cut = ud.lidCut;
   ud.lidCut = on => { if (cut) cut(on); g.visible = !on; ud.body.visible = !!on; };
   if (ud.cockpit && ud.cockpit.visible) ud.lidCut(true);
+  if (window.Custo) window.Custo.glb(root); /*CUSTO*/
 }
 function withGLB(root, spec, color, P) {
   if (!GLB[spec.id] || P.noGlb || !window.THREE.GLTFLoader) return;

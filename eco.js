@@ -40,7 +40,8 @@ function priceOf(item) {
   if (item.startsWith('car_')) { const c = CARS.find(x => 'car_' + x.id === item); return c ? carPrice(c) : null; }
   if (item.startsWith('aura_')) { const a = AURAS.find(x => 'aura_' + x.id === item); return a ? a.price : null; }
   if (item.startsWith('tu_')) return window.Tuning ? window.Tuning.priceOf(item) : null;
-  const g = GRIP.find(x => x.id === item); return g ? g.price : null;
+  if (item.startsWith('cos_') && window.Custo && window.Custo.priceOf(item) != null) return window.Custo.priceOf(item); /*CUSTO*/
+  const g = GRIP.find(x => x.id === item); if (g) return g.price; return window.RacePass ? RacePass.priceOf(item) : null; /*RACE-PASS*/
 }
 // rangs du multijoueur classé (points de rang « RP »)
 const TIERS = [
@@ -443,7 +444,7 @@ function renderShop() {
   } else if (shTab === 'auras') {
     h = `<p class="tag" style="font-size:14px">Une aura entoure ta voiture en course et lui donne un vrai avantage (accélération, vitesse max, grip ou freinage) sur toutes tes voitures. Une seule aura équipée à la fois. Les autres pilotes voient ton aura en ligne.</p><div class="sgrid">` + AURAS.map(a => { const it = 'aura_' + a.id, o = owns(it), eq = eqA === a.id;
       return `<div class="sitem ${eq ? 'eq' : ''}"><div class="aprev ${a.rainbow ? 'rb' : ''}" style="--ac:${a.col}"><s></s><s></s><b></b><i></i></div><h3>${esc(a.name)}</h3><div class="chips">${bonusTxt(a.b).map(t => `<span class="chip bn">${t}</span>`).join('')}</div><p>${esc(a.d)}</p>
-      ${o ? `<button data-eq="${a.id}">${eq ? 'Retirer' : 'Équiper'}</button>` : buyBtn(it, a.price)}</div>`; }).join('') + '</div>';
+      ${o ? `<button data-eq="${a.id}">${eq ? 'Retirer' : 'Équiper'}</button>` : a.pass ? '<span class="own" style="color:#ff9a3c">Race pass · Saison ' + a.pass.slice(1) + '</span>' : buyBtn(it, a.price)}</div>`; }).join('') + '</div>';
   } else if (shTab === 'perf') {
     const lvl = gripLvl();
     h = `<p class="tag" style="font-size:14px">Pneus plus tendres et mieux chauffés : plus d’adhérence en virage et au freinage, sur toutes tes voitures. Se débloque niveau par niveau.</p><div class="sgrid">` + GRIP.map((g, i) => { const o = owns(g.id), can = i === 0 || owns(GRIP[i - 1].id);
@@ -636,7 +637,8 @@ for (const id of ['eRestart', 'pRestart', 'eMenu', 'pQuit']) {
 // règles Firebase complètes (classement + porte-monnaie + rang + recherche) : ECO.rules() dans la console
 function rules() {
   const base = JSON.parse(LB.rules()).rules;
-  const items = [...CARS.filter(c => carPrice(c) > 0).map(c => ['car_' + c.id, carPrice(c)]), ...AURAS.map(a => ['aura_' + a.id, a.price]), ...GRIP.map(g => [g.id, g.price])];
+  const items = [...CARS.filter(c => carPrice(c) > 0).map(c => ['car_' + c.id, carPrice(c)]), ...AURAS.filter(a => a.price).map(a => ['aura_' + a.id, a.price]), ...GRIP.map(g => [g.id, g.price]), ...(window.Custo ? window.Custo.ruleItems() : [])];
+  const PX = window.RacePass ? RacePass.rules() : null; if (PX) items.push(...PX.items);
   const nd = k => `newData.child('${k}').val()`, od = k => `data.child('${k}').val()`;
   const need = i => { const c = i.startsWith('car_') && CARS.find(x => 'car_' + x.id === i); const r = c ? clsOf(c).r || 0 : 0; return r ? ` && root.child('rk').child($uid).child('r').val() >= ${r * TIER_W}` : ''; };
   const tune = window.Tuning ? Tuning.ruleItems() : [];
@@ -645,11 +647,11 @@ function rules() {
   const earnR = `(data.exists() && ${nd('k')} === 'earn' && ${nd('e')} === now && now >= ${od('e')} + ${EARN_GAP} && ${nd('c')} > ${od('c')} && ${nd('c')} - ${od('c')} <= ${EARN_MAX} && ${nd('w')} <= ${DAY_MAX} && ((now < ${od('s')} + 86400000 && ${nd('s')} === ${od('s')} && ${nd('w')} === ${od('w')} + ${nd('c')} - ${od('c')}) || (now >= ${od('s')} + 86400000 && ${nd('s')} === now && ${nd('w')} === ${nd('c')} - ${od('c')})))`;
   const buyR = `(data.exists() && ${nd('k')} === 'buy' && ${nd('e')} === ${od('e')} && ${nd('s')} === ${od('s')} && ${nd('w')} === ${od('w')} && newData.child('i').isString() && newData.parent().parent().child('inv').child($uid).child(${nd('i')}).val() === true && !root.child('inv').child($uid).child(${nd('i')}).exists() && ${priceOk})`;
   const wal = { $uid: { '.read': 'auth != null && auth.uid === $uid', '.write': 'auth != null && auth.uid === $uid && newData.exists()',
-    '.validate': `newData.hasChildren(['c','e','w','s','k']) && ${nd('c')} >= 0 && (${init} || ${earnR} || ${buyR})`,
+    '.validate': `newData.hasChildren(['c','e','w','s','k']) && ${nd('c')} >= 0 && (${init} || ${earnR} || ${buyR}${PX ? ' || ' + PX.wal : ''})`,
     c: { '.validate': 'newData.isNumber() && newData.val() % 1 === 0' }, e: { '.validate': 'newData.isNumber()' }, w: { '.validate': 'newData.isNumber()' }, s: { '.validate': 'newData.isNumber()' },
-    k: { '.validate': 'newData.isString()' }, i: { '.validate': `newData.isString() && newData.val().matches(/^(${items.map(x => x[0]).concat(tune.map(x => x[0])).join('|')})$/)` }, $other: { '.validate': false } } };
+    k: { '.validate': 'newData.isString()' }, i: { '.validate': `newData.isString() && newData.val().matches(/^(${items.map(x => x[0]).concat(tune.map(x => x[0])).concat(PX ? PX.ids : []).join('|')})$/)` }, $other: { '.validate': false } } };
   const inv = { $uid: { '.read': 'auth != null && auth.uid === $uid', $item: { '.write': 'auth != null && auth.uid === $uid && newData.exists() && !data.exists()',
-    '.validate': `newData.val() === true && newData.parent().parent().parent().child('wal').child($uid).child('k').val() === 'buy' && newData.parent().parent().parent().child('wal').child($uid).child('i').val() === $item` } } };
+    '.validate': `newData.val() === true && newData.parent().parent().parent().child('wal').child($uid).child('k').val() === 'buy' && newData.parent().parent().parent().child('wal').child($uid).child('i').val() === $item${PX ? ' || ' + PX.inv : ''}` } } };
   const rk = { '.read': true, '.indexOn': ['r'], $uid: { '.write': 'auth != null && auth.uid === $uid && newData.exists()',
     '.validate': `newData.hasChildren(['r','g','n','e']) && ${nd('e')} === now && ((!data.exists() && ${nd('g')} === 1 && ${nd('r')} <= 40) || (data.exists() && now >= ${od('e')} + 30000 && ${nd('g')} === ${od('g')} + 1 && ${nd('r')} - ${od('r')} <= 40 && ${od('r')} - ${nd('r')} <= 40))`,
     r: { '.validate': 'newData.isNumber() && newData.val() >= 0 && newData.val() % 1 === 0' }, g: { '.validate': 'newData.isNumber()' }, e: { '.validate': 'newData.isNumber()' },
@@ -657,9 +659,9 @@ function rules() {
   const mm = { '.read': true, $q: { '.indexOn': ['t'], $uid: { '.write': 'auth != null && auth.uid === $uid',
     '.validate': `$q.matches(/^[ru]_(${MODES.map(m => m.id).join('|')})(_[a-z0-9]{1,8})?$/) && newData.hasChildren(['c','r','n','t']) && ${nd('t')} === now`,
     c: { '.validate': 'newData.isString() && newData.val().matches(/^[A-Z0-9]{4}$/)' }, r: { '.validate': 'newData.isNumber()' }, n: { '.validate': 'newData.isNumber() && newData.val() >= 1 && newData.val() <= 8' }, t: { '.validate': 'newData.isNumber()' }, $other: { '.validate': false } } } };
-  return JSON.stringify({ rules: Object.assign({}, base, { wal, inv, rk, mm }) }, null, 1);
+  return JSON.stringify({ rules: Object.assign({}, base, { wal, inv, rk, mm }, PX ? PX.nodes : {}) }, null, 1);
 }
-window.ECO = { W, R, rules, openShop, earn, buy, owns, carPrice, tierOf, AURAS, M, rankOk, clsLocked, TIERS };
+window.ECO = { reload: loadRemote, save: saveLocal, refresh, toast, COIN, sc, W, R, rules, openShop, earn, buy, owns, carPrice, tierOf, AURAS, M, rankOk, clsLocked, TIERS };
 
 // démarrage : écran d'accueil
 G.show('sHome'); refresh(); loadRemote(); loadRank();
