@@ -223,20 +223,123 @@ function replayAudio(dt) {
   try { for (const k of ['sq2', 'kerb', 'wat', 'skid']) if (AU[k]) AU[k].gain.setTargetAtTime(0, t, 0.08); if (AU.wind) AU.wind.gain.setTargetAtTime(on ? clamp(rd(a, R.follow, 23) / 80, 0, 1) * 0.1 * vol : 0, t, 0.1); } catch (e) {}
 }
 // ---- caméras du replay
-function tvSpots() { // emplacements des caméras « télé » le long de la piste, côté extérieur des virages
-  const t = T(), list = [], step = Math.max(8, Math.round(70 / (t.len / t.n)));
-  for (let i = t.closed ? 0 : t.startI; i < (t.closed ? t.n : t.finishI + 20); i += step) { const ii = tIdx(i); let k = 0; for (let d = -4; d <= 4; d++) k += t.K[tIdx(ii + d)];
-    const side = k > 0 ? -1 : 1, off = (t.map && t.map.wall === 'none') ? t.edge + 3 + (list.length % 3) * 2 : t.edge - 0.6, p = tPt(ii, side * off, 0); p.y = Math.max(p.y, groundY(p.x, p.z)) + 3.2 + (list.length % 2) * 2.2;
-    list.push({ i: ii, s: t.S[ii], p }); }
+// ---- RÉALISATEUR « TÉLÉ » : un plan par portion de piste, des angles variés (plans fixes où la voiture passe, téléobjectif
+// qui dézoome à l'approche, plan haut de grue, caméra basse à la corde, travelling), jamais deux plans pareils de suite.
+function trackSeg() { // virages (avec point de corde et côté intérieur) et lignes droites, le long du sens de course
+  const t = T(), ds = t.len / t.n, w = Math.max(3, Math.round(14 / ds)), i0 = t.closed ? 0 : t.startI, i1 = t.closed ? t.n : t.finishI;
+  const turn = new Float32Array(t.n);
+  for (let i = i0; i < i1; i++) { const a = tIdx(i - w), b = tIdx(i + w); let d = Math.atan2(t.TX[b], t.TZ[b]) - Math.atan2(t.TX[a], t.TZ[a]); d = ((d + Math.PI) % TAU + TAU) % TAU - Math.PI; turn[i] = d; }
+  const segs = []; let cur = null;
+  for (let i = i0; i < i1; i++) { const c = Math.abs(turn[i]) > 0.22; if (!cur || cur.c !== c) { cur = { c, a: i, b: i, pk: i }; segs.push(cur); } cur.b = i; if (c && Math.abs(turn[i]) > Math.abs(turn[cur.pk])) cur.pk = i; }
+  const inside = i => { const a = tIdx(i - w), b = tIdx(i + w); const dx = t.TX[b] - t.TX[a], dz = t.TZ[b] - t.TZ[a]; return Math.sign(dx * -t.TZ[i] + dz * t.TX[i]) || 1; }; // côté intérieur (signe de lat)
+  return { segs, ds, inside };
+}
+function camSpot(i, lat, h) { // point de caméra : hors des arbres/obstacles, au-dessus du sol
+  const t = T(); let p;
+  for (let k = 0; k < 5; k++) { p = tPt(i, lat + Math.sign(lat || 1) * k * 2, 0); let hit = false; try { for (const s of t.solidAt(p.x, p.z)) if (Math.hypot(p.x - s.x, p.z - s.z) < (s.r || 1) + 1.5) hit = true; } catch (e) {} if (!hit) break; }
+  p.y = Math.max(p.y, groundY(p.x, p.z)) + h; return p;
+}
+function tvSpots() {
+  const t = T(), { segs, ds, inside } = trackSeg(), walls = !(t.map && t.map.wall === 'none'), list = [];
+  const offOut = extra => walls ? t.edge - 0.7 : t.edge + 2.5 + extra, offIn = () => t.w / 2 + (walls ? 1.6 : 3);
+  const M = n => n / ds; let nc = 0, ns = 0, last = '';
+  const sight = (p, i) => { // relief entre la caméra et la piste : on monte la caméra jusqu'à voir la route
+    if (!p) return; const q = tPt(i, 0, 0.7); for (let it = 0; it < 6; it++) { let worst = 0;
+      for (let k = 1; k < 10; k++) { const f = k / 10, x = lerp(p.x, q.x, f), z = lerp(p.z, q.z, f), ly = lerp(p.y, q.y, f), gy = groundY(x, z) + 0.3; if (gy - ly > worst) worst = gy - ly; }
+      if (worst <= 0) break; p.y += worst / 0.5 * 0.6 + 0.3; } };
+  const push = (o, i0, i1) => { if (o.type === last && o.type !== 'track') return; last = o.type; sight(o.p, o.type === 'zoom' || o.type === 'wide' ? tIdx(o.i - M(60)) : o.i); o.s0 = t.S[tIdx(i0)]; o.s1 = t.S[tIdx(i1)]; list.push(o); };
+  for (const g of segs) {
+    const L = (g.b - g.a) * ds;
+    if (g.c) { // virage : on alterne trois façons de le filmer
+      const ins = inside(g.pk), v = nc++ % 3;
+      if (v === 0) push({ type: 'apex', i: g.pk, p: camSpot(g.pk, ins * offIn(), 0.9), frame: 4.2, shake: 1 }, g.pk - M(70), g.pk + M(35));
+      else if (v === 1) { const i = g.pk + M(12); push({ type: 'crane', i, p: camSpot(i, -ins * offOut(6), walls ? 11 : 14), frame: 10 }, g.a - M(60), g.b + M(30)); }
+      else { const i = g.b + M(25); push({ type: 'exit', i, p: camSpot(i, -ins * offOut(2), 2.6), frame: 6.5 }, g.a - M(20), i + M(10)); }
+    } else if (L > 110) { // ligne droite : un seul plan fixe (téléobjectif au bout) ou un travelling suivi d'un plan large
+      const v = ns++ % 2, side = (ns % 2 ? 1 : -1);
+      if ((v === 0 && L < 380) || L < 260) { const i = g.b - M(8); push({ type: 'zoom', i, p: camSpot(i, side * offOut(4), 2.2), frame: 3.4 }, g.a + M(10), g.b + M(12)); }
+      else { push({ type: 'track', side }, g.a, g.a + (g.b - g.a) * 0.55); const i = g.b - M(5); push({ type: 'wide', i, p: camSpot(i, side * offOut(10), 6), frame: 12 }, g.a + (g.b - g.a) * 0.55, g.b + M(10)); }
+    }
+  }
+  // fenêtres à la suite : chaque plan commence où le précédent s'arrête et dure au moins ~60 m
+  for (let k = 1; k < list.length; k++) { const p = list[k - 1], o = list[k]; if (o.s0 < p.s1 && o.s0 > p.s0) { o.s0 = p.s1; if (o.s1 - o.s0 < 60) o.s1 = o.s0 + 60; } }
   return list;
 }
+function inWin(o, s) { const t = T(); if (!t.closed) return s >= o.s0 && s <= o.s1; const L = t.len, a = ((s - o.s0) % L + L) % L, b = ((o.s1 - o.s0) % L + L) % L; return a <= b; }
+const _tv = V(), _tl = V(), _rc = new THREE.Raycaster(), _rd = V();
+function occluders() { // objets opaques du décor (relief, bâtiments, rochers, troncs) ; grillages et feuillages exclus
+  const g = G(); if (R.occ && R.occId === g.raceId) return R.occ; const cars = new Set(rec.cars.map(c => c.mesh)), list = [];
+  g.scene().traverse(o => { if (!(o.isMesh || o.isInstancedMesh) || !o.visible) return; const m = Array.isArray(o.material) ? o.material[0] : o.material; if (!m || m.transparent || m.alphaTest > 0 || o.frustumCulled === false && !o.isInstancedMesh) return;
+    for (let p = o; p; p = p.parent) if (cars.has(p)) return; list.push(o); });
+  R.occ = list; R.occId = g.raceId; return list;
+}
+function terrainBlock(p, q) { let w = 0; for (let k = 1; k < 10; k++) { const f = k / 10, gy = groundY(lerp(p.x, q.x, f), lerp(p.z, q.z, f)) + 0.2, ly = lerp(p.y, q.y, f); if (gy - ly > w) w = gy - ly; } return w; }
+function blocked(p, q) { // la voiture est-elle cachée (relief ou décor) depuis la caméra ?
+  if (terrainBlock(p, q) > 0) return true;
+  _rd.copy(q).sub(p); const d = _rd.length(); if (d < 3) return false; _rc.set(p, _rd.multiplyScalar(1 / d)); _rc.near = 0.5; _rc.far = d - 2.5;
+  try { return _rc.intersectObjects(occluders(), false).length > 0; } catch (e) { return false; }
+}
+function newFallback(ti) { // caméra « de secours » : posée au bord de la route devant la voiture (elle la voit passer), sinon hélico ou travelling
+  const t = T(), ds = t.len / t.n, walls = !(t.map && t.map.wall === 'none'), n = R.fbN = (R.fbN || 0) + 1, kind = ['fixed', 'heli', 'fixed', 'track'][n % 4], sd = n % 2 ? 1 : -1;
+  if (kind === 'fixed') {
+    const tgt = tPt(ti, 0, 0.7);
+    for (const dist of [75, 55, 40]) for (const side of [sd, -sd]) { const i = ti + dist / ds; if (!t.closed && i > t.n - 3) continue;
+      const p = camSpot(i, side * (t.w / 2 + (walls ? 1.2 : 3)), [1.1, 2.4, 4][n % 3]);
+      if (!blocked(p, tgt) && !blocked(p, tPt(i - 15 / ds, 0, 0.7))) return { type: 'fixed', p, s: t.S[tIdx(i)], frame: [4, 5.5, 7][n % 3], shake: n % 3 === 0 }; }
+  }
+  return { type: kind === 'track' ? 'track' : 'heli', side: sd };
+}
+function liftCam(dt) { // caméra mobile : si la voiture est cachée (bosse, relief, décor), elle monte
+  R.liftT = (R.liftT || 0) - dt; if (R.liftT <= 0) { R.liftT = 0.25; _tv.y += R.lift || 0; R.liftB = blocked(_tv, _tl); _tv.y -= R.lift || 0; }
+  R.lift = clamp((R.lift || 0) + (R.liftB ? dt * 10 : -dt * 1.5), 0, 30); _tv.y += R.lift;
+}
 function tvCam(c, dt) {
-  const t = T(), sp = R.tvIdx || (R.tvIdx = tvSpots()); const o = { x: c.mesh.position.x, z: c.mesh.position.z }; t.locate(o); const s = t.S[o.ti];
-  const ds = k => { let d = sp[k].s - s; if (t.closed) { if (d < -t.len / 2) d += t.len; if (d > t.len / 2) d -= t.len; } return d; };
-  if (R.tvI < 0 || ds(R.tvI) < -38 || ds(R.tvI) > 160) { let best = -1, bd = 1e9; for (let k = 0; k < sp.length; k++) { const d = ds(k); if (d > -20 && d < bd) { bd = d; best = k; } } if (best < 0) best = 0; R.tvI = best; R.look.copy(c.mesh.position); }
-  const p = sp[R.tvI].p, cp = c.mesh.position; R.look.lerp(V().set(cp.x, cp.y + 0.7, cp.z), 1 - Math.exp(-dt * 10));
-  const d = p.distanceTo(cp), fov = clamp(2 * Math.atan(5.5 / Math.max(d, 1)) * 180 / Math.PI, 7, 60);
-  setCam(p, R.look, fov);
+  const t = T(), sp = R.tvIdx || (R.tvIdx = tvSpots()), cp = c.mesh.position, o = { x: cp.x, z: cp.z }; t.locate(o); const s = t.S[o.ti];
+  const dr = clamp(R.t - (R.tvLastT == null ? R.t : R.tvLastT), 0, 0.5); R.tvLastT = R.t; R.tvHold = (R.tvHold || 0) + dr; // durées des plans en temps du replay
+  const bans = R.tvBans || (R.tvBans = new Set()); _tl.set(cp.x, cp.y + 0.6, cp.z);
+  const cur = R.tvI >= 0 && R.tvI < sp.length ? sp[R.tvI] : null;
+  const spd = rd(sampleAt(R.t)[0], R.follow, 23) || 0;
+  const soon = o => { let d = o.s0 - s; if (t.closed) d = ((d % t.len) + t.len) % t.len; return d > 0 && d < Math.max(45, spd * 2.2); }, near = o => inWin(o, s) || soon(o);
+  for (const b of bans) if (!near(b)) bans.delete(b);
+  // plan fixe caché par le relief ou un bâtiment pendant ~0,6 s : on coupe
+  R.tvChk = (R.tvChk || 0) - dt; if (cur && cur.p && R.tvChk <= 0) { R.tvChk = 0.3; if (blocked(cur.p, _tl)) { if ((R.tvOcc = (R.tvOcc || 0) + 1) >= 2) { bans.add(cur); R.tvOcc = 0; } } else R.tvOcc = 0; }
+  if (cur && R.tvHold > (cur.type === 'track' ? 6 : 9) && inWin(cur, s)) bans.add(cur); // plan tenu trop longtemps : on passe à autre chose
+  const young = R.tvI === -2 && R.fb && R.tvHold - (R.fb.t0 || 0) < 1.6; // un plan de secours vient de commencer : on le laisse vivre un peu
+  if ((!cur || !near(cur) || bans.has(cur)) && !young) {
+    const ok = o => !bans.has(o) && (!o.p || !inWin(o, s) || !blocked(o.p, _tl) || (bans.add(o), false));
+    let k = sp.findIndex(o => o !== cur && inWin(o, s) && ok(o));
+    if (k < 0 && cur && !bans.has(cur) && near(cur)) k = R.tvI;
+    if (k < 0) k = sp.findIndex(o => !bans.has(o) && soon(o) && (!o.p || !blocked(o.p, _tl) || (bans.add(o), false))); // le plan suivant commence bientôt : on y coupe tout de suite
+    if (k < 0) k = -2; // -2 = hélico entre deux plans
+    if (k !== R.tvI) { R.tvI = k; R.tvHold = 0; R.tvFov = null; R.tvOcc = 0; R.tvChk = 0.3; R.look.set(cp.x, cp.y + 0.6, cp.z); R.tvFall = (R.tvFall || 0) + (k < 0 ? 1 : 0); R.tvLog && R.tvLog.push([+R.t.toFixed(1), k < 0 ? 'helico' : sp[k].type]); R.pos.set(NaN, 0, 0); R.lift = 0; R.fb = null; }
+  }
+  let sh = R.tvI >= 0 ? sp[R.tvI] : null; const yw = carYaw(c), fx = Math.sin(yw), fz = Math.cos(yw);
+  if (!sh) { // entre deux plans prévus : on enchaîne caméras de bord de route posées devant la voiture, hélico et travelling
+    let F = R.fb; const dS = F && F.s != null ? (t.closed ? (((s - F.s) % t.len) + t.len) % t.len : s - F.s) : 0;
+    const passed = F && F.type === 'fixed' && dS > 22 && dS < (t.closed ? t.len / 2 : 1e9);
+    if (!F || (R.tvHold - F.t0 > 1.6 && passed) || R.tvHold - F.t0 > (F.type === 'fixed' ? 8 : 4.5) || (F.type === 'fixed' && (R.tvChk2 = (R.tvChk2 || 0) - dt) <= 0 && ((R.tvChk2 = 0.3), blocked(F.p, _tl)) && ++F.occ >= 2)) {
+      R.fb = F = newFallback(o.ti); F.t0 = R.tvHold; F.occ = 0; R.tvFov = null; R.pos.set(NaN, 0, 0); R.lift = 0; R.look.set(cp.x, cp.y + 0.6, cp.z); R.tvLog && R.tvLog.push([+R.t.toFixed(1), 'auto-' + F.type]);
+    }
+    sh = F;
+  }
+  let fov, lookK = 7;
+  if (sh.p) { // plan fixe : la caméra pivote pour suivre la voiture, le cadreur zoome selon la distance
+    _tv.copy(sh.p); if (sh.shake) { _tv.x += Math.sin(R.t * 9.1) * 0.012; _tv.y += Math.sin(R.t * 7.3) * 0.012; }
+    const d = sh.p.distanceTo(cp); fov = clamp(2 * Math.atan(sh.frame / Math.max(d, 1)) * 180 / Math.PI, sh.type === 'zoom' ? 6 : 8, sh.type === 'apex' ? 75 : 62);
+    lookK = sh.type === 'zoom' ? 12 : 8;
+  } else if (sh.type === 'track') { // travelling : la caméra roule à côté puis se fait dépasser
+    const ti = o.ti, lx = -t.TZ[ti], lz = t.TX[ti], u = clamp((R.tvHold - (sh.t0 || 0)) / 4, 0, 1);
+    _tv.set(cp.x + lx * sh.side * 7.5 + fx * lerp(5, -3, u), cp.y + 1.1, cp.z + lz * sh.side * 7.5 + fz * lerp(5, -3, u)); above(_tv, 0.6); liftCam(dt);
+    if (isNaN(R.pos.x)) R.pos.copy(_tv); R.pos.lerp(_tv, 1 - Math.exp(-dt * 5)); _tv.copy(R.pos); fov = 42;
+  } else { // hélico de côté ; il monte si le relief cache la voiture
+    const ti = o.ti, lx = -t.TZ[ti], lz = t.TX[ti], sd = sh.side || 1;
+    _tv.set(cp.x - fx * 16 + lx * 12 * sd, cp.y + 15, cp.z - fz * 16 + lz * 12 * sd); above(_tv, 3);
+    liftCam(dt);
+    if (isNaN(R.pos.x)) R.pos.copy(_tv); R.pos.lerp(_tv, 1 - Math.exp(-dt * 2.2)); _tv.copy(R.pos); fov = 34;
+  }
+  _tl.set(cp.x + fx * 1.2, cp.y + 0.6, cp.z + fz * 1.2); R.look.lerp(_tl, 1 - Math.exp(-dt * lookK));
+  R.tvFov = R.tvFov == null ? fov : lerp(R.tvFov, fov, 1 - Math.exp(-dt * 4)); // zoom un peu en retard, comme un cadreur
+  setCam(_tv, R.look, R.tvFov);
 }
 const _cp = V(), _cl = V();
 function replayCam(dt) {
@@ -312,7 +415,7 @@ function seek(s) { R.t = clamp(R.t + s, 0, R.end); R.tvI = -1; uiSync(true); }
 function nextCar(d) { const n = rec.cars.length; R.follow = (R.follow + d + n) % n; R.tvI = -1; R.pos.copy(G().camera.position); uiSync(true); }
 function openReplay() {
   const g = G(); if (!rec.n || rec.raceId !== g.raceId || R.on) return;
-  R.on = true; R.end = (rec.n - 1) / HZ; R.t = 0; R.play = true; R.speed = 1; R.cam = 'tv'; R.tvI = -1; R.tvIdx = null; R.a = R.b = null;
+  R.on = true; R.end = (rec.n - 1) / HZ; R.t = 0; R.play = true; R.speed = 1; R.cam = 'tv'; R.tvI = -1; R.tvIdx = null; R.tvBans = null; R.occ = null; R.a = R.b = null;
   R.follow = Math.max(0, rec.info.player); R.savedCam = g.camMode; g.camMode = 0; try { g.camReset(); } catch (e) {}
   R.pos.copy(g.camera.position); R.savedFov = g.camera.fov;
   document.getElementById('oEnd').classList.remove('on'); document.body.classList.add('rp-on'); ui.classList.remove('hide');
