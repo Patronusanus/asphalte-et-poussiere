@@ -543,7 +543,7 @@ RPH.hold = dt => { // true tant que l'intro retient le compte à rebours
 };
 RPH.raceStart = () => {
   const g = G(); endIntro(true); if (!g || !g.player || window.__noIntro || !introOn()) return;
-  const md = g.mode && g.mode.id; if (!ACC[md]) return;
+  const md = g.mode && (g.mode.id === 'libre' ? 'course' : g.mode.id); /*LIBRE-RP1*/ if (!ACC[md]) return;
   Object.assign(In, { on: true, t: 0, mode: md, multi: !!(g.net && g.net.active), skipped: false, started: false, t0: performance.now(), steps: [], blend: 0 });
   In.savedCam = g.camMode; g.camMode = 0; try { g.camReset(); } catch (e) {}
   document.body.classList.add('intro-on'); intro.style.setProperty('--a', ACC[md]); cnt.style.setProperty('--a', ACC[md]);
@@ -653,7 +653,7 @@ addEventListener('pointerdown', e => { if (In.on && !In.multi && In.started && !
 const C = { mode: '', shown: 0, last: null, hideT: 0 };
 function cntHide() { cnt.classList.remove('on'); cnt.innerHTML = ''; C.mode = ''; C.last = null; }
 RPH.count = cur => { // appelé à chaque changement de chiffre ; true = remplace l'affichage du jeu
-  const g = G(), md = g.mode && g.mode.id; if (!ACC[md] || !introOn()) return false;
+  const g = G(), md = g.mode && (g.mode.id === 'libre' ? 'course' : g.mode.id); /*LIBRE-RP2*/ if (!ACC[md] || !introOn()) return false;
   if (C.mode !== md) { C.mode = md; cnt.innerHTML = md === 'course' ? '<div class="lights">' + '<span></span>'.repeat(5) + '</div>' : md === 'rallye' ? '<div class="clock"><small>DÉPART</small><b>00</b></div>' : ''; }
   cnt.classList.add('on'); C.last = cur;
   if (md === 'course') { if (cur <= 0) { cnt.querySelectorAll('.lights span').forEach(s => s.classList.remove('on')); C.hideT = performance.now() + 700; } return true; }

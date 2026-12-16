@@ -256,7 +256,7 @@ function refreshRank() {
   const t = tierOf(R.rp), el = $('mRank'); if (!el) return;
   el.innerHTML = `<div class="rkCard" style="--tc:${t.col}">${rankBadge(R.rp)}<b>${esc(t.name)}</b><small>${nf(R.rp)} RP · ${R.g} course${R.g > 1 ? 's' : ''} classée${R.g > 1 ? 's' : ''}${t.k < TIERS.length - 1 ? ' · ' + (TIER_W * (t.k + 1) - R.rp) + ' RP avant ' + TIERS[t.k + 1].n : ''}</small><span class="rkBar"><i style="width:${Math.round(t.p * 100)}%"></i></span></div>`;
 }
-function modeOk(id) { return M.k === 'u' || RANKED_MODES.includes(id); }
+function modeOk(id) { return id !== 'libre' && (M.k === 'u' || RANKED_MODES.includes(id)); } /*LIBRE-MM*/
 function renderMulti() {
   for (const b of $('mSeg').children) b.classList.toggle('sel', b.dataset.k === M.k);
   $('mRank').style.display = M.k === 'r' ? '' : 'none'; refreshRank();
@@ -614,7 +614,8 @@ window.ECOH = {
       let d = 30 * (1 - 2 * (pos - 1) / (n - 1)) + clamp((opp - R.rp) / 20, -10, 10);
       if (RS.ai) d *= 0.75; rpD = clamp(Math.round(d), -40, 40);
     }
-    const coins = clamp(GAIN_MIN + Math.round(clamp(s, 0, 1) * (EARN_MAX - GAIN_MIN) / 5) * 5, GAIN_MIN, EARN_MAX);
+    let coins = clamp(GAIN_MIN + Math.round(clamp(s, 0, 1) * (EARN_MAX - GAIN_MIN) / 5) * 5, GAIN_MIN, EARN_MAX);
+    if (mode.id === 'libre') { coins = Math.max(50, Math.round(coins / 2 / 5) * 5); why += ' · course libre (÷2)'; } /*LIBRE-ECO*/
     earn(coins);
     const box = document.createElement('div'); box.className = 'ecoEarn';
     box.innerHTML = `${sc(coins, 1)}<small>${esc(why)}</small><span class="spacer"></span><span id="ecoRP"></span>`;

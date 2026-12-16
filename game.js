@@ -1217,7 +1217,7 @@ function showroomCar() {
   /*GARAGES*/ if (window.Garages) try { Garages.sync({ list: CARS.filter(c => c.cat === curCat && c.cls === selCar.cls), sel: selCar, color: selColor, q: lobbyQ(), mk: (s, col) => makeCarMesh(new Car(s, col, false)), pick: id => { const s = CARS.find(c => c.id === id); if (s && s !== selCar) { selCar = s; selColor = s.color; renderCars(); } } }); } catch (e) { console.warn(e); }
 }
 addEventListener('carlook', () => { if (lobby && state === 'menu' && !window.GARAGES_ON) try { showroomCar(); } catch (e) {} }); /*CUSTO*/
-const MODE_ICON = {
+const MODE_ICON = { /*LIBRE-ICON*/ libre: '<path d="M4 18c2-6 5-9 8-9s5 3 8 0" fill="none" stroke="currentColor" stroke-width="2"/><path d="M15 5l5 4-5 4" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><circle cx="6" cy="18" r="1.6" fill="currentColor"/>',
   course: '<path d="M5 3v18M5 4h13l-3 4 3 4H5" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/>',
   drift: '<path d="M3 17c4 0 5-10 9-10s5 10 9 10" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="7" cy="20" r="1.4" fill="currentColor"/><circle cx="12" cy="20" r="1.4" fill="currentColor"/><circle cx="17" cy="20" r="1.4" fill="currentColor"/>',
   touge: '<path d="M2 20l6-10 4 5 3-4 7 9z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><path d="M8 10l1-3" stroke="currentColor" stroke-width="2"/>',
@@ -1268,9 +1268,10 @@ function startRace() {
   camera.far = fogF + 300; camera.updateProjectionMatrix(); lagS.t = 0; lagS.low = 0;
   buildFx(scene, SURF[map.surface].dirt); buildSplash(scene);
   // voitures
-  cars = []; let nAI = NETH.active ? 0 : mode.id === 'course' ? 5 : mode.id === 'touge' ? 1 : 0;
+  cars = []; let nAI = NETH.active ? 0 : mode.id === 'libre' ? (window.CourseLibre ? CourseLibre.nAI() : 5) /*LIBRE-NAI*/ : mode.id === 'course' ? 5 : mode.id === 'touge' ? 1 : 0;
   if (window.ECOH && !NETH.active) nAI = ECOH.nAI(mode, nAI); // course classée contre l'IA
   const pool = CARS.filter(c => c.id !== selCar.id && !c.rocket && c.cat === (selCar.cat === 'fusee' ? (MODE_CATS[mode.id] || ['street'])[0] : selCar.cat) && (selCar.cat === 'fusee' ? c.cls === (CLASSES[c.cat] || [{}])[0].id : c.cls === selCar.cls)); /*FUSEE-IA*/
+  if (mode.id === 'libre' && window.CourseLibre) { const lp = CourseLibre.pool(CARS, selCar); if (lp.length) pool.splice(0, pool.length, ...lp); } /*LIBRE-POOL*/
   const R = rng(Date.now() & 0xffff);
   let list = [];
   for (let k = 0; k < nAI; k++) { const spec = pool[Math.floor(Math.random() * pool.length)] || (selCar.rocket ? CARS[0] : selCar); const col = COLORS[Math.floor(Math.random() * COLORS.length)]; const c = new Car(spec, col, false); c.aiSkill = 0.95 + R() * 0.06 + (spec.hp < selCar.hp - 80 ? 0.02 : 0); list.push(c); }
@@ -1304,7 +1305,7 @@ function startRace() {
   if (window.RPH) try { RPH.raceStart(); } catch (e) { console.warn('intro', e); } /*REPLAY*/
 }
 const sess = {}; let raceId = 0;
-function bestKey() { return 'best_' + mode.id + '_' + map.id; }
+function bestKey() { return 'best_' + mode.id + '_' + map.id + (mode.id === 'libre' ? '_' + lapsTotal() + 't' : ''); } /*LIBRE-BEST*/
 
 function respawn(c) { // RESPAWN-SUR : point de piste dégagé le plus proche (pas de chicane, d'obstacle ni d'autre voiture)
   const T = track; T.locate(c); const i0 = c.ti, P = c.P || { W: 1.8, L: 4.4 };
@@ -1423,7 +1424,7 @@ function raceLogic(dt) {
     c.prevTi = c.ti;
   }
 }
-function lapsTotal() { if (!track.closed) return 0; if (mode.id === 'chrono') return 0; return map.laps || 3; }
+function lapsTotal() { if (!track.closed) return 0; if (mode.id === 'chrono') return 0; if (mode.id === 'libre' && window.CourseLibre && !NETH.active) return CourseLibre.laps(map); /*LIBRE-LAPS*/ return map.laps || 3; }
 function lapDone(lt) {
   if (window.LBH) LBH.lap(lt, mode, map, player); // classement mondial
   sess.lastLap = lt;
@@ -1702,7 +1703,7 @@ function trackThumb(m, cv, col) {
   for (const [lw, st] of [[7, 'rgba(0,0,0,.5)'], [3.2, col]]) { g.strokeStyle = st; g.lineWidth = lw; g.beginPath(); for (let i = 0; i < T.n; i += 3) { const x = ox + T.X[i] * sc, y = oy + T.Z[i] * sc; i ? g.lineTo(x, y) : g.moveTo(x, y); } if (T.closed) g.closePath(); g.stroke(); }
   g.fillStyle = '#fff'; g.beginPath(); g.arc(ox + T.X[T.startI] * sc, oy + T.Z[T.startI] * sc, 4, 0, 7); g.fill();
 }
-function renderMaps() {
+function renderMaps() { if (window.CourseLibre) CourseLibre.addMaps(); /*LIBRE-MAPS*/
   $('cMode').textContent = selMode.name;
   const list = MAPS.filter(m => m.modes.includes(selMode.id)), col = window.Lobby3D.ACCENT[selMode.id];
   $('mapList').innerHTML = list.map((m, k) => { const b = store.get('best_' + selMode.id + '_' + m.id, null); const bs = b == null ? '' : '<span class="chip rec">Record ' + (selMode.id === 'drift' ? Math.round(b).toLocaleString('fr-FR') + ' pts' : fmt(b)) + '</span>';
@@ -1713,7 +1714,7 @@ function renderMaps() {
     b.onmouseenter = b.onfocus = () => { hoverMap = mp; lobby.showMap(mp); lobbyInfo(); }; }
 }
 function openGarage() {
-  { const al = allowedCats(), pref = al.includes(curCat) && selMode.id === 'chrono' ? curCat : (selMode.id === 'chrono' && (selMap.surface === 'dirt' || selMap.surface === 'sand') ? 'rally' : al[0]);
+  { const al = allowedCats(), pref = al.includes(curCat) && (selMode.id === 'chrono' || selMode.id === 'libre') ? curCat : ((selMode.id === 'chrono' || selMode.id === 'libre') /*LIBRE-GARAGE*/ && (selMap.surface === 'dirt' || selMap.surface === 'sand') ? 'rally' : al[0]);
     if (pref !== selCar.cat) { curCat = pref; selCar = CARS.find(c => c.cat === pref); selColor = selCar.color; }
     renderCars(); show('sCar'); }
 }
@@ -1745,6 +1746,7 @@ function renderCars() {
   $('bUnimport').style.display = imported[selCar.id] ? '' : 'none';
   if ($('carChips')) $('carChips').innerHTML = [sp.hp + ' ch', sp.kg + ' kg', (sp.torque ? sp.torque + ' Nm' : ''), (sp.gears ? sp.gears.length + ' rapports' : ''), ({ i4: '4 cyl.', i4hi: '4 cyl. haut régime', i6: '6 en ligne', v6: 'V6', flat6: 'Flat 6', v8: 'V8', v10: 'V10', rotary: 'Rotatif' }[sp.engineType] || '') + (sp.turbo ? ' turbo' : '')].filter(Boolean).map(t => `<span class="chip">${t}</span>`).join('');
   document.documentElement.style.setProperty('--acc', window.Lobby3D.ACCENT[selMode ? selMode.id : 'none']);
+  if (window.CourseLibre) try { CourseLibre.ui(selMode, selMap); } catch (e) { console.warn(e); } /*LIBRE-UI*/
   showroomCar();
 }
 function cycleCar(d) { const list = CARS.filter(c => c.cat === curCat && c.cls === selCar.cls); const k = (list.indexOf(selCar) + d + list.length) % list.length; selCar = list[k]; selColor = selCar.color; renderCars(); }

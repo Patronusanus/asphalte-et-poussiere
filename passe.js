@@ -372,6 +372,7 @@ function passResult(mode, map, p, order, val) {
   let s;
   if (n > 1) s = (n - pos) / (n - 1); else if (mode.id === 'drift') s = clamp(val / 40000, 0, 1); else s = 0.5;
   let xp = 150 + Math.round(s * 250 / 5) * 5;
+  if (mode.id === 'libre') xp *= 0.5; /*LIBRE-XP*/
   if (RS.multi) xp *= 1.25; if (RS.ranked) xp *= 1.15;
   const mul = xpMul(); xp = Math.round(xp * mul / 5) * 5;
   const lv0 = level(xpAll());

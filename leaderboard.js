@@ -99,7 +99,7 @@ const LBH = window.LBH = {
     if (!ok) { note('Tour non retenu pour le classement (' + run.why + ')'); run.why = ''; return; }
     submit('chrono', map.id, p, lt).then(r => r && r.improved && note('Classement mondial : ' + ordinal(r.rank) + ' sur ' + r.total));
   },
-  result(mode, map, p, v, nCars) { // arrivée (course, touge, rallye, chrono sur route, drift)
+  result(mode, map, p, v, nCars) { if (mode.id === 'libre') return; /*LIBRE-LB*/ // arrivée (course, touge, rallye, chrono sur route, drift)
     if (mode.id === 'chrono' && map.closed) return;
     if (!p.done || (isScore(mode.id) && !(v > 0))) return; // pas d'arrivée ou zéro point : rien à classer
     const box = document.createElement('div'); box.className = 'lbEnd'; $('eBody').appendChild(box);
@@ -173,12 +173,12 @@ ov.innerHTML = `<div class="box"><h2 style="font-size:40px">Classement mondial</
 document.body.appendChild(ov);
 let cur = { mid: 'chrono', mp: null }, loadTok = 0;
 function open(mid, mp) {
-  cur.mid = MODES.some(m => m.id === mid) ? mid : 'chrono';
+  cur.mid = mid !== 'libre' /*LIBRE-LBO*/ && MODES.some(m => m.id === mid) ? mid : 'chrono';
   const maps = MAPS.filter(m => m.modes.includes(cur.mid)); cur.mp = maps.some(m => m.id === mp) ? mp : maps[0].id;
   $('lbNick').value = nick(); ov.classList.add('on'); render();
 }
 function render() {
-  $('lbModes').innerHTML = MODES.map(m => `<button data-m="${m.id}" class="${m.id === cur.mid ? 'sel' : ''}">${esc(m.name)}</button>`).join('');
+  $('lbModes').innerHTML = MODES.filter(m => m.id !== 'libre' /*LIBRE-LBM*/).map(m => `<button data-m="${m.id}" class="${m.id === cur.mid ? 'sel' : ''}">${esc(m.name)}</button>`).join('');
   const maps = MAPS.filter(m => m.modes.includes(cur.mid));
   if (!maps.some(m => m.id === cur.mp)) cur.mp = maps[0].id;
   $('lbMap').innerHTML = maps.map(m => `<option value="${m.id}" ${m.id === cur.mp ? 'selected' : ''}>${esc(m.name)}${cur.mid === 'chrono' && m.closed ? ' (meilleur tour)' : ''}</option>`).join('');

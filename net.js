@@ -209,7 +209,7 @@ function renderLobby() {
   const al = sl.mode ? G.allowedCats() : null;
   const hp = !N.host && hostPeer(), hc = hp ? safeSpec(hp.presence.p.c) : null, D = window.GAME_DATA;
   $('nWarn').textContent = al && !al.includes(sl.car.cat) ? 'Ta voiture n’est pas de la catégorie de ce mode : choisis-en une autre.'
-    : hc && (hc.cls !== sl.car.cls || hc.cat !== sl.car.cat) ? 'L’hôte roule en ' + D.clsOf(hc).name + ' : prends une voiture de cette catégorie, sinon tu ne prendras pas le départ.' : '';
+    : hc && sl.mode.id !== 'libre' /*LIBRE-WARN*/ && (hc.cls !== sl.car.cls || hc.cat !== sl.car.cat) ? 'L’hôte roule en ' + D.clsOf(hc).name + ' : prends une voiture de cette catégorie, sinon tu ne prendras pas le départ.' : '';
 }
 
 // ---------------- Course ----------------
@@ -347,7 +347,7 @@ $('nMap').onchange = () => { G.setMode(G.sel().mode.id, $('nMap').value); pushIn
 $('nStart').onclick = () => {
   if (!N.host || !N.nroom) return;
   const sl = G.sel();
-  const sameCls = p => { const c = safeSpec(p.presence.p.c); return c.cls === sl.car.cls && c.cat === sl.car.cat; }; /*CLS-NET*/
+  const sameCls = p => { const c = safeSpec(p.presence.p.c); return sl.mode.id === 'libre' /*LIBRE-NET*/ || (c.cls === sl.car.cls && c.cat === sl.car.cat); }; /*CLS-NET*/
   const others = players().filter(p => !p.sameTab && sameCls(p)).map(p => p.peer).sort();
   store.set('ct', ctOn() ? 1 : 0);
   const g = { id: Math.random().toString(36).slice(2, 10), m: sl.mode.id, mp: sl.map.id, ct: ctOn() ? 1 : 0, sl: [N.me, ...others].filter(Boolean).slice(0, MAX_PLAYERS), rk: N.rq ? 1 : 0 }; if (window.Meteo) g.wx = Meteo.pick(); /*DECOR-METEO*/
