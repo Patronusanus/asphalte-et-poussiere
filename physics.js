@@ -257,7 +257,7 @@ class Car {
     if (this.spec.turbo) { const tau = (0.1 + 0.9 * Math.pow(1 - clamp(this.rpm / this.red, 0, 1), 2)) * (this.spec.lag || 1);
       this.boost += (thr - this.boost) * Math.min(1, dt / tau); this.boostF = thr > 0.02 ? clamp(0.58 + 0.42 * this.boost / thr, 0.58, 1) : 1; }
     // ---- transmission ----
-    const drv = this.wheels.filter(x => x.drive > 0);
+    const drv = this._drv && this._drvW === this.wheels ? this._drv : (this._drvW = this.wheels, this._drv = this.wheels.filter(x => x.drive > 0)); /*ANTI-GC*/
     let wd = 0; for (const x of drv) wd += x.omega * x.drive / (x.front ? 2 : 2); // moyenne pondérée
     if (this.shiftT > 0) this.shiftT -= dt;
     const ratio = this.gear === -1 ? -(this.spec.revRatio || 3.3) * this.final : this.gear > 0 ? this.gears[this.gear - 1] * this.final : 0;
@@ -299,7 +299,7 @@ class Car {
         if (rd < this.red * 0.82 && wheelRpm < this.red * (thr > 0.6 ? 0.55 : brk > 0.3 ? 0.6 : 0.42)) { this.gear--; this.shiftT = 0.12; this.shiftCd = 0.4; this.we = Math.max(this.we, Math.min(rd, this.red * 0.97) * TAU / 60); } } // boîte auto : double débrayage automatique (régime calé)
     }
     // différentiels
-    const axT = [Tout * P.split, Tout * (1 - P.split)];
+    const axT = this._axT || (this._axT = [0, 0]); axT[0] = Tout * P.split; axT[1] = Tout * (1 - P.split); /*ANTI-GC*/
     let dSlip = 0, nD = 0;
     for (let ax = 0; ax < 2; ax++) {
       const L = this.wheels[ax * 2], R = this.wheels[ax * 2 + 1], Ta = axT[ax];

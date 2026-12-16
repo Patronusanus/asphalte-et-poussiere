@@ -55,7 +55,9 @@
     const G = window.__game, lo = !!(G && G.GX && G.GX.preset <= 1);
     const ids = (window.GAME_DATA ? GAME_DATA.CARS : []).map(c => c.id).filter(has);
     const q = []; for (const id of ids) { q.push([id, false]); if (lo) q.push([id, true]); }
-    (function next() { const it = q.shift(); if (!it) return; load(it[0], it[1]).then(() => setTimeout(next, 150)); })();
+    (function next() { /*PRECHARGE-PAUSE*/ const g = window.__game; // en course : on ne charge rien en fond (décodage + GC = saccades), on reprend au menu
+      if (g && (g.state === 'race' || g.state === 'done')) return setTimeout(next, 1500);
+      const it = q.shift(); if (!it) return; load(it[0], it[1]).then(() => setTimeout(next, 150)); })();
   }
 
   // appelé à la fin de game.js à la place de $('boot').remove()
