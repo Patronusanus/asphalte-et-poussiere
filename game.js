@@ -208,7 +208,22 @@ class Track {
       for (const L of this.lakes) { const keep = this.lakes; this.lakes = []; L.y = this.terrainH(L.x, L.z) - 1.2; this.lakes = keep; } }
   }
   idx(i) { const n = this.n; return this.closed ? ((i % n) + n) % n : clamp(i, 0, n - 1); }
+  genSeq(g) { /*MONTAGNES : tracé scripté (S = droite, L/R = virage rayon/angle, G = pente)*/
+    const P = []; let x = 0, z = 0, h = (g.h0 != null ? g.h0 : 90) * Math.PI / 180, s = 0, y = 0, gr = g.grade || 0, lastS = 0;
+    const step = () => { x += Math.sin(h) * 2; z += Math.cos(h) * 2; y += gr * 2; s += 2; P.push([x, z, s, y]); };
+    for (const t of g.seq) {
+      if (t[0] === 'S') { for (let d = 0; d < t[1]; d += 2) step(); lastS = t[1]; }
+      else if (t[0] === 'G') gr = t[1];
+      else { const ang = t[2] * Math.PI / 180 * (t[0] === 'L' ? 1 : -1), st = Math.max(2, Math.round(Math.abs(ang) * t[1] / 2)), dh = ang / st; for (let k = 0; k < st; k++) { h += dh; step(); } lastS = 0; }
+    }
+    const finishS = s - Math.max(lastS, 160), jumps = [];
+    if (g.jumps) { const Rj = rng(g.seed || 7), nJ = g.jumps; for (let k = 0; k < nJ; k++) jumps.push(300 + (finishS - 500) * (k + 0.2 + Rj() * 0.6) / nJ); }
+    this.jumps = jumps;
+    return P.map(([px, pz, ps, py]) => { let yy = py + (g.wave || 0) * (Math.sin(ps / 83) + 0.6 * Math.sin(ps / 37 + 1));
+      for (const j of jumps) yy += (g.jumpH || 2.6) * Math.exp(-(((ps - j) / 13) ** 2)); return [px, yy + 60, pz]; });
+  }
   genRoad(g) {
+    if (g.seq) return this.genSeq(g);
     const minSep = this.w * 2 + 24;
     for (let att = 0; att < 200; att++) {
       const R = rng(g.seed * 977 + att);
@@ -642,6 +657,49 @@ function buildWorld(map, T) {
     scatter(new THREE.IcosahedronGeometry(1, 0), stdMat({ color: '#8a7a4a', flatShading: true }), Math.round(300 * dens), 1, 60, 0.3, 0.7, { yScale: [0.5, 0.8], noShadow: 1, veg: 'herbe_seche', vh: 1.6, fbH: 1 });
     const mesa = mergeColored([[new THREE.CylinderGeometry(1, 1.12, 0.35, 9).translate(0, 0.175, 0), '#a5552e'], [new THREE.CylinderGeometry(0.97, 1, 0.3, 9).translate(0, 0.5, 0), '#c98a52'], [new THREE.CylinderGeometry(0.94, 0.97, 0.35, 9).translate(0, 0.82, 0), '#9a4b29']]);
     scatter(mesa, vc, 14, 0, 0, 80, 160, { far: [750, 1050], yScale: [0.6, 1.4], noShadow: 1 });
+  }
+  // ======== MONTAGNES : col japonais (miroirs de virage, caniveaux, flèches à neige, panneaux de lacets, parking du sommet) ========
+  if (map.jp) {
+    const RJ = rng(map.id.length * 7919 + 41); // générateur à part : ne décale pas R()
+    const hp = []; for (let i = 0; i < n; i++) if (Math.abs(T.K[i]) > 1 / 32 && (!hp.length || i - hp[hp.length - 1] > 45)) hp.push(i); // épingles
+    // miroirs de virage orange à l'extérieur des épingles et virages serrés
+    const mPole = [], mHead = [];
+    for (const i0 of sharp) { const so = sideOut(i0), i = T.idx(i0 - 4), [x, z] = lat(i, so * (WD + 0.7)), y = T.terrainH(x, z), yw = faceYaw(i) + so * 0.5;
+      mPole.push([x, y, z, yw, 1]); mHead.push([x, y + 2.75, z, yw, 1]); }
+    inst(new THREE.CylinderGeometry(0.05, 0.05, 2.6, 6).translate(0, 1.3, 0), stdMat({ color: '#e8731c' }), mPole);
+    inst(mergeColored([[new THREE.CylinderGeometry(0.42, 0.42, 0.08, 18).rotateX(Math.PI / 2), '#e8731c'], [new THREE.CylinderGeometry(0.36, 0.36, 0.02, 18).rotateX(Math.PI / 2).translate(0, 0, 0.045), '#c9d6e4']]),
+      new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.25, metalness: 0.6, envMapIntensity: 1 }), mHead);
+    // caniveaux en béton à l'intérieur des virages serrés (le célèbre « passage dans le caniveau »)
+    if (map.surface === 'asphalt') { const gut = [];
+      for (let i = 2; i < n - 2; i++) if (Math.abs(T.K[i]) > 1 / 70) { const si = -sideOut(i), [x, z] = lat(i, si * (w2 + 0.32)); gut.push([x, T.Y[i] - 0.02, z, alongYaw(i), 1]); }
+      inst(mergeColored([[new THREE.BoxGeometry(0.62, 0.05, 2.06).translate(0, -0.1, 0), '#55565a'], [new THREE.BoxGeometry(0.1, 0.12, 2.06).translate(-0.26, -0.04, 0), '#a7a59d'], [new THREE.BoxGeometry(0.1, 0.12, 2.06).translate(0.26, -0.04, 0), '#a7a59d']]), vc, gut); }
+    // flèches à neige rouges et blanches au-dessus des bords de route
+    if (!TEX.snowArrow) TEX.snowArrow = canvasTex(16, 64, g => { for (let k = 0; k < 8; k++) { g.fillStyle = k % 2 ? '#f2f2f2' : '#d8231c'; g.fillRect(0, k * 8, 16, 8); } });
+    const ar = []; for (let i = 10; i < n - 10; i += 22) { const sd = (Math.floor(i / 22) % 2) ? 1 : -1, [x, z] = lat(i, sd * (WD + 0.4)), y = T.terrainH(x, z); ar.push([x, y, z, alongYaw(i) + (sd > 0 ? 0 : Math.PI), 1]); }
+    inst(new THREE.BoxGeometry(0.07, 4.2, 0.07).translate(0, 2.1, 0), stdMat({ map: TEX.snowArrow }), ar);
+    inst(new THREE.ConeGeometry(0.2, 0.5, 3).rotateZ(Math.PI).translate(0, 4.45, 0), stdMat({ color: '#d8231c', emissive: '#3a0000' }), ar);
+    // panneaux bleus numérotés à chaque épingle
+    const nb = hp.length;
+    hp.forEach((i0, k) => { const so = sideOut(i0), i = T.idx(i0 - 26), [x, z] = lat(i, so * (WD + 0.9)), y = T.terrainH(x, z);
+      const tx = canvasTex(64, 64, g => { g.fillStyle = '#1d4fb8'; g.fillRect(0, 0, 64, 64); g.strokeStyle = '#fff'; g.lineWidth = 3; g.strokeRect(3, 3, 58, 58); g.fillStyle = '#fff'; g.textAlign = 'center';
+        g.font = 'bold 30px sans-serif'; g.fillText(String(k + 1), 32, 36); g.font = 'bold 12px sans-serif'; g.fillText('/ ' + nb, 32, 54); g.font = '9px sans-serif'; g.fillText('LACET', 32, 13); });
+      const m = new THREE.Mesh(new THREE.PlaneGeometry(0.75, 0.75), stdMat({ map: tx, side: THREE.DoubleSide, emissive: '#333', emissiveMap: tx })); m.position.set(x, y + 1.9, z); m.rotation.y = faceYaw(i); grp.add(m);
+      const p = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.04, 1.6, 6).translate(0, 0.8, 0), stdMat({ color: '#9aa0a8' })); p.position.set(x, y, z); grp.add(p); });
+    // parking du sommet (ou du départ) : dalle, distributeurs de boissons éclairés, abri, lampadaires
+    { const i = Math.min(n - 1, 6), sd = 1, off = WD + 9, [x, z] = lat(i, sd * off), y = T.Y[i] + 0.02, yw = alongYaw(i);
+      if (T.nearest(x, z, 4).d > WD + 3) {
+        const pad = new THREE.Mesh(new THREE.BoxGeometry(14, 0.3, 26), stdMat({ color: '#3a3b3e', roughness: 0.95 })); pad.position.set(x, y - 0.12, z); pad.rotation.y = yw; grp.add(pad);
+        const fx = Math.sin(yw), fz = Math.cos(yw), rx = -Math.cos(yw) * sd, rz = Math.sin(yw) * sd, vm = [], vmCol = ['#e8322b', '#f2f2f2', '#2f6fe0'];
+        for (let k = 0; k < 3; k++) vm.push([x + rx * 6 + fx * (-3 + k * 1.1), y, z + rz * 6 + fz * (-3 + k * 1.1), yw - Math.PI / 2 * sd, 1, 1, 1, vmCol[k]]);
+        inst(new THREE.BoxGeometry(1, 1.85, 0.8).translate(0, 0.925, 0), stdMat({ color: '#ffffff', emissive: '#fff4d8', emissiveIntensity: 0.55, roughness: 0.4 }), vm, true);
+        const roof = new THREE.Mesh(new THREE.BoxGeometry(5, 0.15, 3), stdMat({ color: '#6b6e73' })); roof.position.set(x + rx * 5.6, y + 2.6, z + rz * 5.6); roof.rotation.y = yw; grp.add(roof);
+        const lp = []; for (const k of [-10, 10]) lp.push([x + fx * k - rx * 5, y, z + fz * k - rz * 5, yw, 1]);
+        inst(mergeColored([[new THREE.CylinderGeometry(0.08, 0.12, 6, 6).translate(0, 3, 0), '#7c7f84'], [new THREE.BoxGeometry(0.4, 0.15, 0.9).translate(0, 6, 0.3), '#7c7f84']]), vc, lp);
+        inst(new THREE.BoxGeometry(0.3, 0.05, 0.6).translate(0, 5.9, 0.35), new THREE.MeshBasicMaterial({ color: '#ffe2a8' }), lp);
+        T.addSolid(x + rx * 6, z + rz * 6, 2.2);
+      } }
+    // cèdres serrés au bord de la route (la forêt qui enferme le col)
+    scatter(pine, vc, Math.round(500 * dens), 1.5, 22, 0.9, 1.5, { solid: 0.4, veg: ['sapin', 'pin'], vh: 13, fbH: 9 });
   }
   // ======== habillage « spéciale de rallye » ========
   if (map.rally) {

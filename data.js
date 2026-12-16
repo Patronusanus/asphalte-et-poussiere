@@ -257,7 +257,27 @@ window.GAME_DATA = (function () {
     { id: 'mistral', rally: 'tarmac', name: 'Corniche de Mistral', desc: 'Spéciale de rallye sur asphalte : route étroite bordée de murets, villages de pierre et lacets au-dessus de la mer.', closed: false, theme: 'coast', surface: 'asphalt', width: 7.2, runoff: 1.2, wall: 'none', scenery: 'mountain',
       gen: { kind: 'road', len: 4200, grade: 0.035, hairpin: 0.4, seed: 31, wave: 5 }, modes: ['rallye', 'chrono', 'touge'] },
     { id: 'laponie', rally: 'gravel', lakes: 1, name: 'Pistes des Mille Lacs', desc: 'Spéciale de rallye sur gravier très rapide : longues courbes, crêtes et grands sauts entre les lacs et les bouleaux.', closed: false, theme: 'nordic', surface: 'dirt', width: 8.5, runoff: 1.5, wall: 'none', scenery: 'forest',
-      gen: { kind: 'road', len: 4600, grade: 0, hairpin: 0.1, seed: 44, wave: 8, jumps: 9, jumpH: 3.2 }, modes: ['rallye', 'chrono'] }
+      gen: { kind: 'road', len: 4600, grade: 0, hairpin: 0.1, seed: 44, wave: 8, jumps: 9, jumpH: 3.2 }, modes: ['rallye', 'chrono'] },
+    /*MONTAGNES*/
+    { id: 'kirigane', jp: 1, name: 'Mont Kirigane', desc: 'Descente de col japonais au crépuscule : sections rapides entre les cèdres, cinq épingles enchaînées et glissières au ras de la route.', closed: false, theme: 'dusk', surface: 'asphalt', width: 8.5, runoff: 0.8, wall: 'rail', scenery: 'mountain',
+      gen: { kind: 'road', wave: 1.5, h0: 90, seq: [['G', -0.02], ['S', 120], ['G', -0.07], ['R', 140, 30], ['S', 90], ['L', 90, 45], ['S', 60], ['R', 60, 70], ['S', 140], ['L', 160, 40], ['S', 100], ['R', 110, 55], ['S', 80],
+        ['L', 35, 95], ['S', 70], ['R', 45, 80], ['S', 180], ['L', 24, 175], ['S', 90], ['R', 23, 178], ['S', 90], ['L', 24, 178], ['S', 90], ['R', 23, 178], ['S', 90], ['L', 26, 170],
+        ['S', 120], ['R', 70, 50], ['L', 55, 65], ['R', 40, 85], ['S', 200], ['L', 30, 120], ['S', 60], ['R', 60, 40], ['L', 22, 170], ['S', 90], ['R', 22, 175], ['S', 80],
+        ['L', 120, 35], ['R', 90, 40], ['S', 220], ['L', 200, 25], ['S', 120], ['G', -0.02], ['S', 170]] }, modes: ['touge', 'chrono', 'drift'] },
+    { id: 'hakuro', jp: 1, name: 'Lacets d\'Hakuro', desc: 'Montée étroite à flanc de montagne : douze lacets numérotés en deux échelles, sous les cèdres.', closed: false, theme: 'forest', surface: 'asphalt', width: 7.6, runoff: 0.8, wall: 'rail', scenery: 'mountain',
+      gen: { kind: 'road', wave: 1, h0: 0, seq: [['G', 0.015], ['S', 100], ['G', 0.08], ['L', 80, 40], ['S', 80], ['R', 60, 60], ['S', 60],
+        ['L', 21, 178], ['S', 60], ['R', 21, 178], ['S', 60], ['L', 21, 178], ['S', 60], ['R', 21, 178], ['S', 60], ['L', 21, 178], ['S', 60], ['R', 21, 178],
+        ['S', 70], ['L', 50, 70], ['S', 90], ['R', 40, 60], ['S', 70], ['L', 80, 40], ['S', 60],
+        ['R', 21, 178], ['S', 55], ['L', 21, 178], ['S', 55], ['R', 21, 178], ['S', 55], ['L', 21, 178], ['S', 55], ['R', 21, 178], ['S', 55], ['L', 21, 178],
+        ['S', 80], ['R', 60, 80], ['L', 45, 70], ['S', 120], ['G', 0.02], ['S', 160]] }, modes: ['touge', 'chrono', 'drift'] },
+    { id: 'akagiri', jp: 1, rally: 'tarmac', name: 'Col d\'Akagiri', desc: 'Spéciale de rallye sur asphalte : route de col étroite, murets, miroirs de virage et cinq lacets serrés.', closed: false, theme: 'alpine', surface: 'asphalt', width: 7.2, runoff: 1.2, wall: 'none', scenery: 'mountain',
+      gen: { kind: 'road', wave: 2, h0: 60, seq: [['G', 0.01], ['S', 100], ['G', 0.06], ['R', 60, 50], ['S', 70], ['L', 40, 80], ['S', 90], ['R', 30, 100], ['S', 60], ['L', 80, 40], ['S', 110],
+        ['L', 20, 178], ['S', 70], ['R', 20, 178], ['S', 70], ['L', 20, 178], ['S', 100], ['R', 45, 90], ['S', 60], ['L', 35, 90], ['S', 80], ['R', 70, 45], ['S', 140], ['L', 28, 140], ['S', 90], ['R', 50, 70], ['S', 60],
+        ['L', 20, 175], ['S', 80], ['R', 20, 178], ['S', 120], ['L', 90, 40], ['S', 100], ['L', 60, 60], ['S', 100], ['G', 0], ['S', 170]] }, modes: ['rallye', 'chrono', 'touge'] },
+    { id: 'kurokami', jp: 1, rally: 'gravel', name: 'Piste de Kurokami', desc: 'Spéciale de rallye sur terre en montagne : forêt de cèdres, épingles, crêtes et trois sauts.', closed: false, theme: 'forest', surface: 'dirt', width: 8, runoff: 1.6, wall: 'none', scenery: 'mountain',
+      gen: { kind: 'road', wave: 3, jumps: 3, h0: 180, seq: [['G', 0.01], ['S', 100], ['G', 0.045], ['L', 90, 50], ['S', 120], ['R', 60, 70], ['S', 90], ['L', 40, 90], ['S', 150], ['R', 150, 30], ['S', 100],
+        ['R', 22, 170], ['S', 110], ['L', 24, 170], ['S', 140], ['G', -0.05], ['L', 70, 60], ['S', 80], ['R', 50, 80], ['S', 200], ['L', 120, 40], ['R', 90, 50], ['S', 160],
+        ['L', 23, 175], ['S', 90], ['R', 30, 120], ['S', 140], ['L', 60, 70], ['S', 120], ['R', 200, 30], ['S', 220], ['L', 35, 100], ['S', 100], ['G', -0.01], ['S', 160]] }, modes: ['rallye', 'chrono'] }
   ];
 
   const MODES = [
