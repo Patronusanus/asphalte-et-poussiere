@@ -292,7 +292,7 @@ function create(renderer, ctx) {
   let decorIds = [];
   function decorCars(specs) { /*GLB-LOBBY*/ while (liftCar.children.length) liftCar.remove(liftCar.children[0]); while (covered.children.length) covered.remove(covered.children[0]); decorIds = specs.map(c => c && c.id);
     if (specs[0]) { const m = ctx.car(specs[0], '#2f6fe0'); if (m.userData.blob) m.userData.blob.visible = false; liftCar.add(mergeStatic(m)); }
-    if (specs[1]) { const m = ctx.car(specs[1], '#777'); if (m.userData.blob) m.userData.blob.visible = false;
+    if (false && specs[1]) { /*SANS-GTR*/ const m = ctx.car(specs[1], '#777'); if (m.userData.blob) m.userData.blob.visible = false;
       m.traverse(o => { if (o.isMesh) o.material = Array.isArray(o.material) ? o.material.map(() => cloth) : cloth; }); const mm = mergeStatic(m); mm.scale.set(1.04, 1.05, 1.02); mm.traverse(o => { if (o.isMesh) o.receiveShadow = true; }); covered.add(mm); }
   }
 

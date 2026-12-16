@@ -1209,7 +1209,7 @@ let lobby = null, curView = 'sMain', hoverAccent = null;
 function buildShowroom() {
   lobby = window.Lobby3D.create(renderer, { qual: lobbyQ, track: m => { try { return new Track(m); } catch (e) { return null; } },
     car: (spec, col) => { const c = new Car(spec, col, false); return window.CarModels.build(c.spec, c.color, { a: c.a, b: c.b, tw: c.P.tw, R: c.P.R }); } });
-  try { lobby.decorCars([CARS.find(c => c.cat === 'rally') || CARS[1], CARS.find(c => c.cat === 'street') || CARS[2]]); } catch (e) { console.warn(e); }
+  try { lobby.decorCars([CARS.find(c => c.cat === 'rally') || CARS[1]]); /*SANS-GTR*/ } catch (e) { console.warn(e); }
   return lobby.scene;
 }
 function showroomCar() {
@@ -1676,7 +1676,7 @@ function frame(now) {
     audioUpdate(null, 0, false);
     lobby.update(dt, camera, curView, { accent: viewAccent() });
     renderer.shadowMap.enabled = lobbyQ() > 0;
-    if (!window.ATELIER_ON) { let gr = false; try { gr = !!(window.Garages && Garages.frame(curView, dt, camera, renderer)); } catch (e) { console.warn(e); } if (!gr) renderer.render(showroom, camera); } /*GARAGES*/ /*ATELIER*/ camera.near = 0.3; camera.far = 1500;
+    if (window.Freeroam && Freeroam.frame(dt, camera, renderer)) {} /*FREEROAM*/ else if (!window.ATELIER_ON) { let gr = false; try { gr = !!(window.Garages && Garages.frame(curView, dt, camera, renderer)); } catch (e) { console.warn(e); } if (!gr) renderer.render(showroom, camera); } /*GARAGES*/ /*ATELIER*/ camera.near = 0.3; camera.far = 1500;
   }
   frameMs = lerp(frameMs, performance.now() - t0, 0.1);
 }
