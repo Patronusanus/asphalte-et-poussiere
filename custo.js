@@ -39,23 +39,27 @@ const CAT = [
   { id: 'cos_livery_flammes', t: 'livery', k: 'fl', name: 'Flammes', price: 900, n: 8 },
   { id: 'cos_livery_s1', t: 'livery', k: 's1', name: 'Damier Saison 1', pass: 's1', n: 9, d: 'Damier qui se dissout vers l’avant.' },
   // jantes
-  { id: 'cos_rim_origine', t: 'rim', k: 'or0', name: 'D’origine', price: 0, r: 'stock' },
-  { id: 'cos_rim_sport', t: 'rim', k: 'sp', name: '5 branches', price: 0, r: 'sport' },
-  { id: 'cos_rim_multi', t: 'rim', k: 'mu', name: 'Multi-rayons', price: 0, r: 'multi' },
-  { id: 'cos_rim_rallye', t: 'rim', k: 'ra', name: 'Rallye 6 trous', price: 300, r: 'rallye' },
-  { id: 'cos_rim_aero', t: 'rim', k: 'ae', name: 'Disques aéro', price: 500, r: 'aero' },
-  { id: 'cos_rim_mesh', t: 'rim', k: 'ms', name: 'Croisillons', price: 600, r: 'mesh' },
-  { id: 'cos_rim_deep', t: 'rim', k: 'dp', name: 'Deep dish 3 pièces', price: 800, r: 'deep' },
-  { id: 'cos_rim_turbine', t: 'rim', k: 'tu', name: 'Turbine', pass: 's1', r: 'turbine' },
-  { id: 'cos_rim_or', t: 'rim', k: 'go', name: 'Croisillons dorés', pass: 's1', r: 'mesh', gold: 1 },
+  { id: 'cos_rim_origine', t: 'rim', k: 'or0', name: 'D’origine', price: 0, r: 'stock', d: 'Les jantes du modèle. Leur couleur se change en dessous.' },
+  { id: 'cos_rim_sport', t: 'rim', k: 'sp', name: '6 branches course', price: 0, r: 'sport', m: 'sport', w: 0.954, hb: -0.178 },
+  { id: 'cos_rim_multi', t: 'rim', k: 'mu', name: 'Multi-rayons', price: 0, r: 'multi', m: 'multi', w: 1.079, hb: -0.038 },
+  { id: 'cos_rim_retro', t: 'rim', k: 're', name: 'Rétro 8 branches', price: 0, r: 'sport', m: 'retro', w: 1.034, hb: 0.084 },
+  { id: 'cos_rim_star', t: 'rim', k: 'st', name: 'Étoile à rebord riveté', price: 0, r: 'multi', m: 'star', w: 0.956, hb: -0.308 },
+  { id: 'cos_rim_rallye', t: 'rim', k: 'ra', name: 'Rallye ajourées', price: 300, r: 'rallye', m: 'rallye', w: 0.968, hb: 0.334 },
+  { id: 'cos_rim_aero', t: 'rim', k: 'ae', name: 'Disques aéro', price: 500, r: 'aero', m: 'aero', w: 0.87, hb: 0.168 },
+  { id: 'cos_rim_mesh', t: 'rim', k: 'ms', name: 'Rayons en Y', price: 600, r: 'mesh', m: 'mesh', w: 0.804, hb: 0.24 },
+  { id: 'cos_rim_yspoke', t: 'rim', k: 'ys', name: 'Fines croisées', price: 0, r: 'mesh', m: 'yspoke', w: 0.938, hb: 0.048 },
+  { id: 'cos_rim_concave', t: 'rim', k: 'cc', name: 'Concaves 10 rayons', price: 0, r: 'multi', m: 'concave', w: 0.955, hb: 0.145 },
+  { id: 'cos_rim_deep', t: 'rim', k: 'dp', name: 'Deep dish 3 pièces', price: 800, r: 'deep', m: 'deep', w: 1.12, hb: 0.257 },
+  { id: 'cos_rim_turbine', t: 'rim', k: 'tu', name: 'Turbine', pass: 's1', r: 'turbine', m: 'turbine', w: 1.286, hb: 0.042 },
+  { id: 'cos_rim_or', t: 'rim', k: 'go', name: 'Croisillons dorés', pass: 's1', r: 'mesh', m: 'or', w: 1.222, hb: 0.408, gold: 1 },
   // aileron
   { id: 'cos_wing_origine', t: 'wing', k: 'o', name: 'D’origine', price: 0 },
   { id: 'cos_wing_aucun', t: 'wing', k: 'x', name: 'Sans aileron', price: 0, d: 'Retire l’aileron d’origine.' },
   { id: 'cos_wing_becquet', t: 'wing', k: 'lp', name: 'Becquet', price: 0 },
   { id: 'cos_wing_ducktail', t: 'wing', k: 'dk', name: 'Ducktail', price: 300 },
-  { id: 'cos_wing_touge', t: 'wing', k: 'tg', name: 'Aileron sur pieds', price: 500 },
+  { id: 'cos_wing_touge', t: 'wing', k: 'tg', name: 'Aileron sur pieds', price: 500, m: 'w_touge', px: 0.31 },
   { id: 'cos_wing_swan', t: 'wing', k: 'sw', name: 'Col de cygne', price: 1200 },
-  { id: 'cos_wing_gt', t: 'wing', k: 'gt', name: 'Aileron GT carbone', pass: 's1' },
+  { id: 'cos_wing_gt', t: 'wing', k: 'gt', name: 'Aileron GT carbone', pass: 's1', m: 'w_gt', px: 0.15 },
   // kits carrosserie
   { id: 'cos_kit_origine', t: 'kit', k: 'o', name: 'D’origine', price: 0 },
   { id: 'cos_kit_lame', t: 'kit', k: 'lm', name: 'Lame avant', price: 0 },
@@ -79,10 +83,10 @@ const WING_CUT = new Set(['strada', 'kitsune', 's15']);
 const WINGED = new Set(['lynx', 'hayate', 'mirage', 'celica', 'lionne', 'granit', 'sable', 'taiga', 'quattro', 'cayman', 'r8lms', 'hgt3', 'r32', 'onesixty', 'nova', 'boreal', 'impreza', 'stratos']);
 const wingFree = id => !WINGED.has(id);
 const TYPES = { paint: 'Peinture', livery: 'Livrée', rim: 'Jantes', wing: 'Aileron', kit: 'Carrosserie', glass: 'Vitres', neon: 'Néons' };
-const DEF = { p: 'cos_paint_brillant', l: 'cos_livery_aucune', r: 'cos_rim_origine', w: 'cos_wing_origine', k: 'cos_kit_origine', g: 'cos_glass_origine', n: 'cos_neon_aucun', c: '', c2: '111214', rc: 'c9ccd1', ca: 'e8322b', nc: '00e5ff', wc: 0, h: 0, cb: 0 };
+const DEF = { p: 'cos_paint_brillant', l: 'cos_livery_aucune', r: 'cos_rim_origine', w: 'cos_wing_origine', k: 'cos_kit_origine', g: 'cos_glass_origine', n: 'cos_neon_aucun', c: '', c2: '111214', rk: '', ca: 'e8322b', nc: '00e5ff', wc: 0, h: 0, cb: 0 };
 const SLOT_OF = { paint: 'p', livery: 'l', rim: 'r', wing: 'w', kit: 'k', glass: 'g', neon: 'n' };
 const PALETTE = ['e8322b', 'b3141c', 'ff7a1a', 'ffcc33', 'f2f2f2', 'c9ccd1', '8d939c', '4a4e57', '1c1d21', '050506', '2f6fe0', '0b3d91', '00b3d6', '1f8a70', '2fd06a', '5a6e2a', '7a2be2', 'ff5fa2', 'c69c6d', '6b3b1e'];
-const RIMCOL = ['c9ccd1', 'e8e9eb', '6b6e75', '2a2c31', '0d0d0f', 'f4f4f4', 'b08d57', 'd9b44a', 'e8322b', '2f6fe0'];
+const RIMCOL = ['', 'c9ccd1', 'e8e9eb', '6b6e75', '2a2c31', '0d0d0f', 'f4f4f4', 'b08d57', 'd9b44a', 'e8322b', '2f6fe0'];
 const NEONCOL = ['00e5ff', '2f6fe0', '7a2be2', 'ff2bd6', 'e8322b', 'ff7a1a', 'ffe14a', '2fff7a', 'ffffff'];
 const WFIN = ['Carbone', 'Couleur caisse', 'Noir satiné'];
 
@@ -97,7 +101,8 @@ function norm(l) { // look complet et valide
   const o = Object.assign({}, DEF);
   if (l && typeof l === 'object') for (const k in DEF) if (l[k] != null) o[k] = l[k];
   for (const t in SLOT_OF) { const s = SLOT_OF[t], it = BY.get(o[s]); if (!it || it.t !== t) o[s] = DEF[s]; }
-  for (const k of ['c', 'c2', 'rc', 'ca', 'nc']) { o[k] = String(o[k] || '').toLowerCase().replace('#', ''); if (!HEX.test(o[k])) o[k] = k === 'c' ? '' : DEF[k]; }
+  if (l && l.rk == null && l.rc && String(l.rc).toLowerCase() !== 'c9ccd1') o.rk = l.rc; // ancienne clé (couleur des jantes perso)
+  for (const k of ['c', 'c2', 'rk', 'ca', 'nc']) { o[k] = String(o[k] || '').toLowerCase().replace('#', ''); if (!HEX.test(o[k])) o[k] = k === 'c' || k === 'rk' ? '' : DEF[k]; }
   o.wc = clamp(o.wc | 0, 0, 2); o.h = clamp(Math.round(+o.h || 0), 0, 6); o.cb = clamp(Math.round(+o.cb || 0), 0, 8);
   return o;
 }
@@ -112,7 +117,7 @@ function enc(l) { const o = norm(l), out = [];
   for (const k in DEF) { if (o[k] === DEF[k]) continue; const it = BY.get(o[k]); out.push(k + '.' + (it ? it.k : o[k])); }
   return out.join('|'); }
 function dec(s) { const o = {}; if (typeof s !== 'string' || s.length > 400) return norm(o);
-  for (const part of s.split('|')) { const i = part.indexOf('.'); if (i < 1) continue; const k = part.slice(0, i), v = part.slice(i + 1); if (!(k in DEF)) continue;
+  for (const part of s.split('|')) { const i = part.indexOf('.'); if (i < 1) continue; let k = part.slice(0, i); const v = part.slice(i + 1); if (k === 'rc') { if (v === 'c9ccd1') continue; k = 'rk'; } if (!(k in DEF)) continue;
     const t = Object.keys(SLOT_OF).find(x => SLOT_OF[x] === k);
     if (t) { const it = CAT.find(x => x.t === t && x.k === v); if (it) o[k] = it.id; } else o[k] = v; }
   return norm(o); }
@@ -319,12 +324,17 @@ function tireGeo(R, rr, tw) { const key = 't' + R.toFixed(3) + rr.toFixed(3) + t
   const g = new THREE.LatheGeometry(pts, 40).rotateZ(-Math.PI / 2); GEO.set(key, g); return g; }
 function rimGroup(it, look, R, tw) {
   const g = new THREE.Group(); g.userData.cuPart = 1; g.name = 'cuRim';
-  const rr = R * 0.7, design = it.r, col = it.gold ? 'd9b44a' : look.rc, t = tier();
+  const rr = R * 0.7, design = it.r, col = it.gold ? 'd9b44a' : look.rk || 'c9ccd1', t = tier();
   const rim = mkMat({ color: lin(col), me: it.gold ? 1 : 0.82, ro: it.gold ? 0.22 : 0.3, cc: 0.6 });
   const dark = mkMat({ color: lin('17181b'), me: 0.6, ro: 0.45 });
   const tire = mkMat({ color: lin('141416'), me: 0, ro: 0.92, side: THREE.DoubleSide });
   const add = (geo, m, x) => { const o = new THREE.Mesh(geo, m); o.position.x = x || 0; o.castShadow = t > 0; o.userData.cuPart = 1; g.add(o); return o; };
-  add(tireGeo(R, rr, tw), tire);
+  add(tireGeo(R, rr * 0.97, tw), tire);
+  const mdl = rimModel(it, look, rr, tw);
+  if (mdl) { g.add(mdl); g.userData.hubX = mdl.userData.hubX; // disque derrière le voile de la jante (jantes creuses : bien en retrait)
+    const dk = 'd' + rr.toFixed(3); if (!GEO.has(dk)) GEO.set(dk, new THREE.CylinderGeometry(rr * 0.8, rr * 0.8, 0.024, 32).rotateZ(Math.PI / 2));
+    add(GEO.get(dk), cmat('disc' + tier(), () => mkMat({ color: lin('8a8c91'), me: 0.9, ro: 0.42 })), g.userData.hubX - 0.032);
+    return g; }
   const bk = 'b' + rr.toFixed(3) + tw.toFixed(3); if (!GEO.has(bk)) GEO.set(bk, new THREE.CylinderGeometry(rr, rr, tw * 0.9, 36, 1, true).rotateZ(Math.PI / 2));
   add(GEO.get(bk), mkMat({ color: lin('3a3c42'), me: 0.8, ro: 0.4, side: THREE.DoubleSide }));
   const deep = design === 'deep', fx = deep ? tw * 0.02 : tw * 0.3;
@@ -341,9 +351,79 @@ function rimGroup(it, look, R, tw) {
   for (let i = 0; i < 5; i++) { const a = i / 5 * Math.PI * 2, o = add(GEO.get(nk), nut, fx + 0.03); o.position.y = Math.cos(a) * rr * 0.16; o.position.z = Math.sin(a) * rr * 0.16; }
   // disque de frein (tourne avec la roue)
   const dk = 'd' + rr.toFixed(3); if (!GEO.has(dk)) GEO.set(dk, new THREE.CylinderGeometry(rr * 0.8, rr * 0.8, 0.024, 32).rotateZ(Math.PI / 2));
-  add(GEO.get(dk), mkMat({ color: lin('8a8c91'), me: 0.9, ro: 0.42 }), -tw * 0.05);
+  add(GEO.get(dk), mkMat({ color: lin('8a8c91'), me: 0.9, ro: 0.42 }), -tw * 0.18);
   return g;
 }
+// ------------------------------------------------------------------ vrais modèles (jantes, ailerons) : cars/rims/<nom>.glb, licences dans cars/CREDITS.md
+const RIMB = (window.CAR_GLB_BASE || 'cars/') + 'rims/';
+const ASSET = new Map(), WAIT = new Set();
+function asset(name) { let e = ASSET.get(name); if (e) return e;
+  e = { s: null, ok: false, fail: false }; ASSET.set(name, e);
+  if (!THREE.GLTFLoader || window.CAR_GLB_EXT) { e.fail = true; return e; } // artifact claude.ai : pas de fichiers .glb → pièces dessinées
+  new THREE.GLTFLoader().load(RIMB + name + '.glb', g => { g.scene.traverse(o => { if (o.isMesh) { if (!o.geometry.attributes.normal) o.geometry.computeVertexNormals(); if (name[0] === 'w') boxUV(o.geometry, CSC * 1.5); } }); e.s = g.scene; e.ok = true; flush(); }, undefined, er => { console.warn('pièce 3D indisponible', name, er && er.message || er); e.fail = true; flush(); });
+  return e; }
+function want(name, root) { const e = asset(name); if (!e.ok && !e.fail) WAIT.add(root); return e.ok ? e : null; }
+function flush() { const l = [...WAIT]; WAIT.clear(); for (const r of l) try { if (r.userData && r.userData.cu) apply(r); } catch (er) { console.warn(er); } }
+const CREDIT = {"rallye":"jpepe","concave":"jonver87","or":"Lexyc16","deep":"alexanderlyreo","retro":"UzairAnis","aero":"ivan_","turbine":"l-odin","yspoke":"jonver87","sport":"blakebella","mesh":"Serjogasan","multi":"flathat3d","w_gt":"the_86_guy","star":"Juff22","w_touge":"the_86_guy"}; // auteurs des modèles (CC BY 4.0, détail dans cars/CREDITS.md)
+const MATC = new Map();
+function cmat(key, mk) { let m = MATC.get(key); if (!m) { m = mk(); MATC.set(key, m); if (MATC.size > 120) MATC.delete(MATC.keys().next().value); } return m; }
+function rimModel(it, look, rr, tw) { const e = it.m && want(it.m, CUR); if (!e) return null;
+  const t = tier(), col = it.gold ? 'd9b44a' : look.rk || 'c9ccd1', k = t + '|' + col + '|' + (it.gold ? 1 : 0);
+  const M = { RIM_PAINT: cmat('rp' + k, () => mkMat({ color: lin(col), me: it.gold ? 1 : 0.72, ro: it.gold ? 0.22 : 0.3, cc: 0.7 }, t)),
+    RIM_LIP: cmat('rl' + k, () => mkMat({ color: lin(it.gold ? 'e6c76a' : 'eceef1'), me: 1, ro: 0.1, cc: 0.5 }, t)),
+    RIM_DARK: cmat('rd' + t, () => mkMat({ color: lin('1c1d21'), me: 0.55, ro: 0.42 }, t)) };
+  const g = e.s.clone(true); g.traverse(o => { if (o.isMesh) { o.material = M[o.material && o.material.name] || M.RIM_PAINT; o.castShadow = t > 0; o.userData.cuPart = 1; } });
+  const sx = clamp(tw * 0.86 / (it.w * rr), 0.7, 1.35) * rr; g.scale.set(sx, rr, rr); g.userData.cuPart = 1; g.userData.hubX = (it.hb || 0) * sx; // face d'appui du moyeu
+  return g; }
+// jante d'origine : position et largeur réelles du pneu (sommets de la bande de roulement, dans le repère de la roue)
+function measure(w) { if (w.cuMg === w.glbWheel && w.cuM !== undefined) return w.cuM; w.cuMg = w.glbWheel; w.cuM = null;
+  const pts = [], v = V3(0, 0, 0); let rmax = 0, tire = false;
+  w.glbWheel.traverse(o => { if (o.isMesh && [].concat(o.material).some(m => m && TIRE_RE.test(m.name || ''))) tire = true; });
+  w.glbWheel.traverse(o => { if (!o.isMesh || !o.geometry || !o.geometry.attributes.position) return; if (tire && ![].concat(o.material).some(m => m && TIRE_RE.test(m.name || ''))) return; const m = relM(o, w.spin), p = o.geometry.attributes.position, st = Math.max(1, Math.floor(p.count / 4000));
+    for (let i = 0; i < p.count; i += st) { v.fromBufferAttribute(p, i).applyMatrix4(m); const r = Math.hypot(v.y, v.z); pts.push(v.x, r); if (r > rmax) rmax = r; } });
+  let x0 = 9, x1 = -9; for (let i = 0; i < pts.length; i += 2) if (pts[i + 1] > rmax * 0.86) { if (pts[i] < x0) x0 = pts[i]; if (pts[i] > x1) x1 = pts[i]; }
+  if (x1 > x0) w.cuM = { cx: (x0 + x1) / 2, tw: clamp(x1 - x0, 0.15, 0.38), R: rmax };
+  return w.cuM; }
+// matériaux de jante des modèles d'origine (le reste de la roue : pneu, disque, écrous… ne change pas)
+const TIRE_RE = /tire|tyre|pneu|rubber|reifen/i;
+const RIM_MAT = { kaze: /^Material\.051$/, vortex: /^material$/, hayate: /^Aluminium$/, brisa: /^ae_rim_colour$/, strada: /^Material\.012$/, furia: /^material$/, lynx: /^Material\.005$/,
+  mirage: /^Material\.017$/, kitsune: /^Material\.014$/, tengu: /^(Metal|PAINT)$/, akuma: /^Material\.(005|014|019)$/, sora: /^Material\.015$/, hachi: /^Material\.003$/, granit: /^Material_691$/,
+  boreal: /^Rims_Material$/, sable: /^material$/, taiga: /^rim_2$/, r106: /^chrome$/, celica: /^supra_drift_rims$/, e36: /^MainColor\.001$/, cayman: /^Tyre_Rim_Texture$/, nsx: /^Material\.023$/,
+  corvette: /^material$/, r8lms: /^EXT_Rim$/, hgt3: /^Material\.056$/, s14: /^Material\.022$/, rx8: /^(chrome|metal)$/, onesixty: /^ssrgartmaier$/, chaser: /^material$/, s15: /^wheel_1$/,
+  eg6: /^velg$/, db8: /^Material\.056$/, s2000: /^material$/, fc: /^Material\.005$/, r32: /^wheel_metal$/, nova: /^MatWheel$/,
+  lionne: null, impreza: null, quattro: null, stratos: null };
+const stockRimOk = id => RIM_MAT[id] !== null;
+const rimRe = id => RIM_MAT[id] === undefined ? /rim|jante|velg|felge|alu|chrome/i : RIM_MAT[id];
+// morceaux de roue fondus dans la carrosserie du modèle (faces de jante, pneus) : sommets presque tous autour d'un moyeu
+function wheelish(o, root, ctr, R) { const c = o.userData.cuWh; if (c && c.n === ctr.length) return c;
+  const p = o.geometry && o.geometry.attributes.position; let v = false, out = 0;
+  if (p && ctr.length) { const M = relM(o, root), q = V3(0, 0, 0), st = Math.max(1, Math.floor(p.count / 2000)); let n = 0, k = 0;
+    for (let i = 0; i < p.count; i += st) { q.fromBufferAttribute(p, i).applyMatrix4(M); n++; let best = 9; for (const c2 of ctr) if (Math.abs(q.x - c2.x) < 0.42) best = Math.min(best, Math.hypot(q.y - c2.y, q.z - c2.z)); if (best < R * 1.15) { k++; out = Math.max(out, best); } }
+    v = n > 0 && k / n > 0.92; }
+  return (o.userData.cuWh = { n: ctr.length, v, tread: out > R * 0.93 }); }
+function bodyWheels(root, ud, rimId, custom, hex) { const re = rimRe(rimId); if (!re && !custom) return;
+  const W = new Set((ud.wheels || []).map(w => w.glbWheel).filter(Boolean)), ctr = (ud.wheels || []).map(w => V3(0, 0, 0).setFromMatrixPosition(relM(w.piv, root))), R = (ud.cu.P.R || 0.31);
+  const inW = o => { for (let p = o; p; p = p.parent) if (W.has(p)) return true; return false; };
+  ud.glb.traverse(o => { if (!o.isMesh || !o.visible || o.userData.cuPart || inW(o)) return; const arr = [].concat(o.material);
+    const isRim = m => m && re && re.test(m.name || ''), isTire = m => m && TIRE_RE.test(m.name || '');
+    if (custom) { if (arr.every(m => isRim(m) || isTire(m)) && wheelish(o, root, ctr, R).v) { o.visible = false; ud.cuHid.push(o); } return; }
+    const wh = arr.some(isRim) && wheelish(o, root, ctr, R); if (!wh || !wh.v) return;
+    const out = arr.map(m => isRim(m) ? tint(m, hex, wh.tread) : m); ud.cuMats.push([o, o.material, o.customDepthMaterial]); o.material = Array.isArray(o.material) ? out : out[0]; }); }
+const LUM = new WeakMap();
+function texLum(t) { const im = t && t.image; if (!im) return 1; if (LUM.has(im)) return LUM.get(im); let l = 1;
+  try { const c = document.createElement('canvas'); c.width = c.height = 16; const g = c.getContext('2d'); g.drawImage(im, 0, 0, 16, 16); const d = g.getImageData(0, 0, 16, 16).data; let s = 0, n = 0;
+    for (let i = 0; i < d.length; i += 4) { if (d[i + 3] < 128) continue; s += Math.pow((0.3 * d[i] + 0.59 * d[i + 1] + 0.11 * d[i + 2]) / 255, 2.2); n++; } l = n ? s / n : 1; } catch (e) {}
+  LUM.set(im, l); return l; }
+function tint(m, hex, keep) { return cmat('st' + m.uuid + hex, () => { const c = m.clone(); c.color = lin(hex); if (c.map) c.color.multiplyScalar(clamp(0.55 / Math.max(0.02, texLum(c.map)), 1, 5)); if (c.metalness != null) { c.metalness = Math.max(c.metalness, 0.6); c.roughness = Math.min(c.roughness == null ? 0.3 : c.roughness, 0.35); } return c; }); }
+function meshR(o, ref) { if (o.userData.cuR != null) return o.userData.cuR; const p = o.geometry && o.geometry.attributes.position; let r = 0;
+  if (p) { const M = relM(o, ref), v = V3(0, 0, 0), st = Math.max(1, Math.floor(p.count / 1500)); for (let i = 0; i < p.count; i += st) { v.fromBufferAttribute(p, i).applyMatrix4(M); r = Math.max(r, Math.hypot(v.y, v.z)); } }
+  return (o.userData.cuR = r); }
+function stockRim(w, id, hex, ud) { const re = rimRe(id); if (!re || !w.glbWheel) return; const m0 = measure(w), R = m0 ? m0.R : 0;
+  w.glbWheel.traverse(o => { if (!o.isMesh || !o.material) return; const arr = Array.isArray(o.material) ? o.material : [o.material]; let ch = false;
+    const out = arr.map(m => { if (!m || !re.test(m.name || '')) return m; ch = true;
+      return tint(m, hex, R && meshR(o, w.spin) > R * 0.93); }); // matériau qui couvre aussi le pneu : on garde sa texture
+    if (ch) { ud.cuMats.push([o, o.material, o.customDepthMaterial]); o.material = Array.isArray(o.material) ? out : out[0]; } }); }
+let CUR = null; // voiture en cours d'habillage (pour relancer quand un modèle arrive)
 function caliper(look, R, tw) { const rr = R * 0.7, k = 'cal' + rr.toFixed(3);
   if (!GEO.has(k)) { const s = new THREE.Shape(); s.absarc(0, 0, rr * 0.86, 0.35, 1.25, false); s.absarc(0, 0, rr * 0.58, 1.25, 0.35, true);
     GEO.set(k, new THREE.ExtrudeGeometry(s, { depth: 0.055, bevelEnabled: true, bevelThickness: 0.008, bevelSize: 0.008, bevelSegments: 1, curveSegments: 10 }).rotateY(Math.PI / 2).translate(-0.04, 0, 0)); }
@@ -379,6 +459,13 @@ function buildWing(grp, it, look, A, P, M, cut) {
   if (it.k === 'lp' || it.k === 'dk') { const big = it.k === 'dk', z = zR + (big ? 0.2 : 0.1), y = A.deckAt(0, z + 0.04, 0.08, cut), hw = Math.min(A.halfAt(z, y - 0.18), A.halfMid) * 0.86;
     const pts = big ? [[0.1, -0.01], [-0.12, 0.1], [-0.15, 0.095], [-0.12, -0.02]] : [[0.05, -0.005], [-0.07, 0.045], [-0.085, 0.04], [-0.06, -0.012]];
     add(profile(pts, hw * 2), look.wc === 0 ? M.carbon : look.wc === 2 ? M.black : M.paint, 0, y, z); return; }
+  const e = it.m && want(it.m, CUR);
+  if (e) { // vrai modèle : envergure ≈ largeur de caisse, pieds posés sur le coffre
+    const zc0 = zR + 0.24, yb0 = A.deckAt(0, zc0, 0.12, cut), half = Math.min(A.halfAt(zc0, yb0 - 0.06) || A.halfMid, A.halfMid), span = clamp(half * 2 * (it.k === 'gt' ? 0.96 : 0.9), 1.0, 1.6);
+    const zc = zR + 0.12 * span + 0.17, px = it.px * span; let yd = 9; for (const sd of [1, -1]) yd = Math.min(yd, A.deckAt(sd * px, zc, 0.06, cut));
+    if (yd > 8) yd = A.deckAt(0, zc, 0.12, cut);
+    const g = e.s.clone(true), t = tier(); g.traverse(o => { if (o.isMesh) { o.material = o.material && o.material.name === 'WING_POST' ? M.black : mat; o.castShadow = t > 0; o.userData.cuPart = 1; } });
+    g.scale.setScalar(span); g.position.set(0, yd - 0.012, zc); g.userData.cuPart = 1; grp.add(g); return; }
   const spec = { tg: { ch: 0.24, th: 0.04, h: 0.17, sp: 0.88, zo: 0.2 }, sw: { ch: 0.3, th: 0.05, h: 0.3, sp: 0.95, zo: 0.12 }, gt: { ch: 0.34, th: 0.055, h: 0.31, sp: 1.02, zo: 0.13 } }[it.k];
   if (!spec) return;
   const zc = zR + spec.zo, yb = A.deckAt(0, zc + 0.05, 0.12, cut), half = Math.min(A.halfAt(zc + 0.1, yb - 0.2), A.halfMid), span = Math.max(1.0, half * 2 * spec.sp), y = yb + spec.h;
@@ -453,7 +540,8 @@ function buildKit(grp, it, look, A, P, M, wheels) {
 // ------------------------------------------------------------------ application sur une voiture
 function restore(root) { const ud = root.userData;
   for (const o of ud.cuParts || []) if (o.parent) o.parent.remove(o); ud.cuParts = [];
-  for (const [o, m, dm] of ud.cuMats || []) { o.material = m; o.customDepthMaterial = dm; } ud.cuMats = [];
+  for (const [o, m, dm] of (ud.cuMats || []).slice().reverse()) { o.material = m; o.customDepthMaterial = dm; } ud.cuMats = [];
+  for (const o of ud.cuHid || []) o.visible = true; ud.cuHid = [];
   for (const w of ud.wheels || []) { if (w.cuX != null) w.piv.position.x = w.cuX; w.piv.rotation.z = 0; if (w.glbWheel) w.glbWheel.visible = true; }
   for (const [o, y] of ud.cuY || []) o.position.y = y; ud.cuY = [];
 }
@@ -467,7 +555,7 @@ function withCpos(o, root) { const M = relM(o, root), key = o.geometry.uuid + '|
 function apply(root) {
   const ud = root.userData, cu = ud && ud.cu; if (!cu) return;
   restore(root);
-  const look = cu.look, spec = cu.spec, P = cu.P;
+  const look = cu.look, spec = cu.spec, P = cu.P; CUR = root;
   const isGlb = !!(ud.glb && ud.glb.name === 'glb'); if (ud.glb && !isGlb) return; // modèle importé par le joueur : on n'y touche pas
   const tgt = isGlb ? ud.glb : ud.body; if (!tgt) return;
   const pIt = BY.get(look.p), lIt = BY.get(look.l), f = pIt.f, baseHex = f.fix || look.c || (cu.color || '').replace('#', '') || 'ffffff';
@@ -520,13 +608,15 @@ function apply(root) {
     const sd = w.piv.position.x > 0 ? 1 : -1; if (w.cuX == null) w.cuX = w.piv.position.x; w.cuX0 = w.piv.position.x;
     if (wide) w.piv.position.x += sd * 0.04;
     if (look.cb) w.piv.rotation.z = sd * look.cb * Math.PI / 180;
-    if (rIt.r !== 'stock') {
-      let tw = 0.24; if (w.glbWheel) { const b = new THREE.Box3(), M2 = new THREE.Matrix4().copy(w.spin.matrixWorld).invert(); w.glbWheel.updateMatrixWorld(true); w.glbWheel.traverse(o => { if (o.isMesh && o.geometry) { o.geometry.computeBoundingBox(); const bb = o.geometry.boundingBox.clone().applyMatrix4(new THREE.Matrix4().multiplyMatrices(M2, o.matrixWorld)); b.union(bb); } }); if (!b.isEmpty()) tw = clamp(b.max.x - b.min.x, 0.16, 0.36); w.glbWheel.visible = false; }
+    if (rIt.r !== 'stock') { // jante perso : même pneu (rayon, largeur, déport) que la roue d'origine
+      const m = w.glbWheel ? measure(w) : null, R0 = P.R || ud.R || 0.31, tw = m ? m.tw : 0.24, cx = m ? m.cx : 0, Rw = m && m.R > R0 * 0.85 && m.R < R0 * 1.2 ? m.R : R0;
+      if (w.glbWheel) w.glbWheel.visible = false;
       for (const o of [...w.spin.children, ...w.piv.children]) if (o !== w.spin && !o.userData.cuPart && o !== w.glbWheel) o.visible = false;
-      const Rw = P.R || ud.R || 0.31, rg = rimGroup(rIt, look, Rw, tw); if (sd < 0) rg.rotation.y = Math.PI; w.spin.add(rg); ud.cuParts.push(rg);
-      const cal = caliper(look, Rw, tw); cal.position.x = sd * 0.0; if (sd < 0) cal.rotation.y = Math.PI; w.piv.add(cal); ud.cuParts.push(cal);
-    }
+      const rg = rimGroup(rIt, look, Rw, tw); rg.position.x = cx; if (sd < 0) rg.rotation.y = Math.PI; w.spin.add(rg); ud.cuParts.push(rg);
+      const cal = caliper(look, Rw, tw); cal.position.x = cx + sd * (rg.userData.hubX != null ? rg.userData.hubX - 0.026 : -(tw * 0.18 - 0.012)); if (sd < 0) cal.rotation.y = Math.PI; w.piv.add(cal); ud.cuParts.push(cal);
+    } else if (look.rk && isGlb) stockRim(w, spec.id, look.rk, ud);
   }
+  if (isGlb && (rIt.r !== 'stock' || look.rk)) bodyWheels(root, ud, spec.id, rIt.r !== 'stock', look.rk);
 }
 
 // ------------------------------------------------------------------ branchements avec le jeu
@@ -570,7 +660,7 @@ function swatchHtml(it) { if (!it) return '';
   if (it.t === 'paint') { const fx = { 1: 'linear-gradient(135deg,#fff,#e8d8ff 40%,#9fd8ff 70%,#fff)', 2: 'linear-gradient(135deg,#7a2be2,#00b3d6 55%,#2fd06a)', 3: 'conic-gradient(#ff5fa2,#ffcc33,#2fd06a,#00b3d6,#7a2be2,#ff5fa2)', 4: 'radial-gradient(circle at 30% 30%,#ff7a1a 0 6%,transparent 7%),radial-gradient(circle at 70% 60%,#ffb02a 0 5%,transparent 6%),linear-gradient(135deg,#1a1210,#3a1a0a)' }[it.f.fx];
     const bg = fx || (it.f.fix ? 'linear-gradient(135deg,#55575e,#0d0d10 60%,#3a3c42)' : it.f.me >= 1 ? 'linear-gradient(135deg,#fafafa,#8d939c 45%,#f2f2f2 55%,#555)' : it.f.ro > 0.7 ? '#e8322b' : `linear-gradient(135deg,#ff8a80,#e8322b ${it.f.me > 0.5 ? 35 : 55}%,#8a1010)`);
     return `<i class="cu-sw" style="background:${bg}"></i>`; }
-  if (it.t === 'rim') return `<i class="cu-sw svg">${rimSvg(it.r === 'stock' ? 'sport' : it.r, it.gold)}</i>`;
+  if (it.t === 'rim') return it.m && !window.CAR_GLB_EXT ? `<i class="cu-sw img"><img src="${RIMB}${it.m}.png" alt="" loading="lazy" onerror="this.parentNode.className='cu-sw svg';this.parentNode.innerHTML=${esc(JSON.stringify(rimSvg(it.r, it.gold)).replace(/"/g, "'"))}"></i>` : `<i class="cu-sw svg">${rimSvg(it.r === 'stock' ? 'sport' : it.r, it.gold)}</i>`;
   if (it.t === 'wing') return `<i class="cu-sw svg">${wingSvg(it.k)}</i>`;
   if (it.t === 'livery') { const m = { 0: '#e8322b', 1: 'linear-gradient(90deg,#e8322b 30%,#fff 30% 42%,#e8322b 42% 58%,#fff 58% 70%,#e8322b 70%)', 2: 'linear-gradient(90deg,#e8322b 36%,#fff 36% 64%,#e8322b 64%)', 3: 'linear-gradient(#e8322b 60%,#fff 60%)', 4: 'linear-gradient(#fff 30%,#e8322b 30%)', 5: 'linear-gradient(#e8322b 45%,#fff 45% 58%,#e8322b 58%)', 6: 'linear-gradient(90deg,#e8322b,#fff)', 7: 'repeating-conic-gradient(#4a5a2a 0 25%,#2a3318 0 50%) 0 0/18px 18px', 8: 'radial-gradient(ellipse at 0 50%,#ffcc33 0 22%,#ff7a1a 23% 38%,#e8322b 39%)', 9: 'repeating-conic-gradient(#111 0 25%,#fff 0 50%) 0 0/14px 14px' }[it.n];
     return `<i class="cu-sw" style="background:${m}"></i>`; }
@@ -600,7 +690,7 @@ const CSS = `
 #cuEd .cu-it:hover{border-color:rgba(255,255,255,.35)}#cuEd .cu-it.eq{border-color:var(--acc,#ff8a1a);box-shadow:inset 0 0 0 1px var(--acc,#ff8a1a)}#cuEd .cu-it.pv{border-color:#ffd75a;border-style:dashed}
 #cuEd .cu-it em{font-style:normal;font:700 11px Barlow;padding:2px 7px;border-radius:10px;align-self:flex-start;background:rgba(255,255,255,.1)}
 #cuEd .cu-it em.buy{background:#f2c200;color:#2a2000}#cuEd .cu-it em.pass{background:linear-gradient(90deg,#7a2be2,#ff5fa2);color:#fff}#cuEd .cu-it em.eq{background:var(--acc,#ff8a1a);color:#111}#cuEd .cu-it em.free{background:#2a6b3c;color:#dfffe6}
-#cuEd .cu-sw{display:block;height:48px;border-radius:8px;border:1px solid rgba(255,255,255,.12)}#cuEd .cu-sw.svg{background:#1a1b20;padding:3px}#cuEd .cu-sw.txt{display:grid;place-items:center;font:800 18px Barlow;color:#ffcc33;background:#1a1b20;font-style:normal;letter-spacing:2px}
+#cuEd .cu-cols button.orig{background:repeating-linear-gradient(135deg,#2a2c31 0 5px,#3a3d44 5px 10px);color:#fff;font:700 15px/1 Barlow,sans-serif}#cuEd .cu-sw.img{background:radial-gradient(circle at 50% 45%,#2c2e35,#15161a 70%);padding:2px}#cuEd .cu-sw.img img{width:100%;height:100%;object-fit:contain;display:block}#cuEd .cu-cr{color:#8d8f96;font-size:11px;margin:4px 2px 0}#cuEd .cu-sw{display:block;height:48px;border-radius:8px;border:1px solid rgba(255,255,255,.12)}#cuEd .cu-sw.svg{background:#1a1b20;padding:3px}#cuEd .cu-sw.txt{display:grid;place-items:center;font:800 18px Barlow;color:#ffcc33;background:#1a1b20;font-style:normal;letter-spacing:2px}
 #cuEd .cu-cols{display:flex;flex-wrap:wrap;gap:5px;align-items:center}#cuEd .cu-cols button{width:26px;height:26px;border-radius:50%;border:2px solid rgba(255,255,255,.15);cursor:pointer;padding:0}
 #cuEd .cu-cols button.on{border-color:#fff;box-shadow:0 0 0 2px var(--acc,#ff8a1a)}#cuEd .cu-cols input{width:34px;height:28px;border:none;background:none;padding:0;cursor:pointer}
 #cuEd .cu-seg{display:flex;gap:4px}#cuEd .cu-seg button{flex:1;background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.1);color:#ddd;font:600 13px Barlow;padding:6px;border-radius:7px;cursor:pointer}#cuEd .cu-seg button.on{border-color:var(--acc,#ff8a1a);color:#fff}
@@ -615,10 +705,10 @@ const CSS = `
 @media (max-width:760px){#cuEd .cu-side{left:8px;right:8px;width:auto;top:auto;height:50vh;bottom:8px}#cuEd .cu-hint{display:none}#cuEd .cu-pv{top:64px}}`;
 const TABS = [['paint', 'Peinture'], ['livery', 'Livrée'], ['rim', 'Jantes'], ['wing', 'Aileron'], ['kit', 'Carrosserie'], ['det', 'Détails'], ['pre', 'Presets']];
 const BUILTIN = [
-  { name: 'Touge de nuit', look: { p: 'cos_paint_metal', c: 'f2f2f2', l: 'cos_livery_bicolore', c2: '1c1d21', r: 'cos_rim_mesh', rc: 'd9b44a', w: 'cos_wing_touge', wc: 0, k: 'cos_kit_lame', g: 'cos_glass_fonce', h: 3, cb: 2 } },
-  { name: 'Rallye 90', look: { p: 'cos_paint_brillant', c: 'f2f2f2', l: 'cos_livery_laterale', c2: '0b3d91', r: 'cos_rim_rallye', rc: 'd9b44a', w: 'cos_wing_origine', k: 'cos_kit_rallye', g: 'cos_glass_origine' } },
-  { name: 'Street néon', look: { p: 'cos_paint_cameleon', c: '7a2be2', c2: '00b3d6', l: 'cos_livery_aucune', r: 'cos_rim_deep', rc: '0d0d0f', w: 'cos_wing_swan', wc: 0, k: 'cos_kit_wide', g: 'cos_glass_limo', n: 'cos_neon', nc: 'ff2bd6', h: 5, cb: 6 } },
-  { name: 'Course classique', look: { p: 'cos_paint_brillant', c: '0b3d91', l: 'cos_livery_bandes', c2: 'f2f2f2', r: 'cos_rim_sport', rc: 'c9ccd1', w: 'cos_wing_becquet', wc: 1, k: 'cos_kit_street' } },
+  { name: 'Touge de nuit', look: { p: 'cos_paint_metal', c: 'f2f2f2', l: 'cos_livery_bicolore', c2: '1c1d21', r: 'cos_rim_mesh', rk: 'd9b44a', w: 'cos_wing_touge', wc: 0, k: 'cos_kit_lame', g: 'cos_glass_fonce', h: 3, cb: 2 } },
+  { name: 'Rallye 90', look: { p: 'cos_paint_brillant', c: 'f2f2f2', l: 'cos_livery_laterale', c2: '0b3d91', r: 'cos_rim_rallye', rk: 'd9b44a', w: 'cos_wing_origine', k: 'cos_kit_rallye', g: 'cos_glass_origine' } },
+  { name: 'Street néon', look: { p: 'cos_paint_cameleon', c: '7a2be2', c2: '00b3d6', l: 'cos_livery_aucune', r: 'cos_rim_deep', rk: '0d0d0f', w: 'cos_wing_swan', wc: 0, k: 'cos_kit_wide', g: 'cos_glass_limo', n: 'cos_neon', nc: 'ff2bd6', h: 5, cb: 6 } },
+  { name: 'Course classique', look: { p: 'cos_paint_brillant', c: '0b3d91', l: 'cos_livery_bandes', c2: 'f2f2f2', r: 'cos_rim_sport', rk: 'c9ccd1', w: 'cos_wing_becquet', wc: 1, k: 'cos_kit_street' } },
 ];
 let E = null;
 function coins() { try { return window.ECO && ECO.W ? ECO.W.c | 0 : 0; } catch (e) { return 0; } }
@@ -685,8 +775,9 @@ function frameEd(dt) {
   const cy = Math.cos(E.pitch), c = E.camera; c.position.set(Math.sin(E.yaw) * cy * E.dist, 0.25 + Math.sin(E.pitch) * E.dist, Math.cos(E.yaw) * cy * E.dist); c.lookAt(0, E.tgtY, 0);
   E.renderer.render(E.scene, c);
 }
+function credit(id) { const it = BY.get(id); return it && it.m && CREDIT[it.m] && !window.CAR_GLB_EXT ? `<p class="cu-cr">Modèle 3D : ${esc(CREDIT[it.m])} · CC BY 4.0</p>` : ''; }
 function colRow(field, list, label) { const v = E.look[field];
-  return `<div class="cu-h">${label}</div><div class="cu-cols">${list.map(c => `<button data-col="${field}" data-v="${c}" style="background:#${c}" class="${v === c ? 'on' : ''}" aria-label="#${c}"></button>`).join('')}<input type="color" data-colin="${field}" value="#${v || 'ffffff'}" title="Couleur personnalisée"></div>`; }
+  return `<div class="cu-h">${label}</div><div class="cu-cols">${list.map(c => c ? `<button data-col="${field}" data-v="${c}" style="background:#${c}" class="${v === c ? 'on' : ''}" aria-label="#${c}"></button>` : `<button data-col="${field}" data-v="" class="orig ${v === c ? 'on' : ''}" title="D’origine" aria-label="D’origine">↺</button>`).join('')}<input type="color" data-colin="${field}" value="#${v || 'ffffff'}" title="Couleur personnalisée"></div>`; }
 function tile(it) { const slot = SLOT_OF[it.t], eq = E.look[slot] === it.id, pv = E.prev[slot] === it.id, own = owned(it.id);
   const tag = eq ? '<em class="eq">Équipé</em>' : own ? (it.price || it.pass ? '<em>Débloqué</em>' : '<em class="free">Offert</em>') : it.pass ? '<em class="pass">Race pass</em>' : `<em class="buy">S ${nf(it.price)}</em>`;
   return `<button class="cu-it ${eq ? 'eq' : ''} ${pv ? 'pv' : ''}" data-it="${it.id}" title="${esc(it.d || it.name)}">${swatchHtml(it)}<span>${esc(it.name)}</span>${tag}</button>`; }
@@ -698,8 +789,9 @@ function renderSide() {
   E.el.querySelectorAll('.cu-tabs button').forEach(x => x.classList.toggle('on', x.dataset.tab === tab));
   if (tab === 'paint') { h = colRow('c', PALETTE, 'Couleur') + '<div class="cu-h">Finition</div>' + grid('paint'); if (BY.get(L.p).two || E.prev.p === 'cos_paint_cameleon') h += colRow('c2', PALETTE, 'Couleur 2 (caméléon)'); }
   else if (tab === 'livery') h = grid('livery') + colRow('c2', PALETTE, 'Couleur 2 de la livrée');
-  else if (tab === 'rim') h = grid('rim') + colRow('rc', RIMCOL, 'Couleur des jantes') + colRow('ca', PALETTE, 'Étriers de frein (jantes personnalisées)');
-  else if (tab === 'wing') h = grid('wing') + `<div class="cu-h">Matière de l'aileron / du becquet</div><div class="cu-seg">${WFIN.map((n, i) => `<button data-wc="${i}" class="${L.wc === i ? 'on' : ''}">${n}</button>`).join('')}</div>`;
+  else if (tab === 'rim') { const st = E.look.r === DEF.r, ok = !st || stockRimOk(E.spec.id);
+    h = grid('rim') + credit(E.look.r) + colRow('rk', RIMCOL, st ? 'Couleur des jantes d’origine' : 'Couleur des jantes') + (ok ? '' : '<p style="color:#ffd75a;font-size:13px;margin:2px 2px 8px">Sur ce modèle, la jante d’origine est peinte dans la même texture que la caisse : choisis une autre jante pour changer sa couleur.</p>') + colRow('ca', PALETTE, 'Étriers de frein (jantes personnalisées)'); }
+  else if (tab === 'wing') h = grid('wing') + credit(L.w) + `<div class="cu-h">Matière de l'aileron / du becquet</div><div class="cu-seg">${WFIN.map((n, i) => `<button data-wc="${i}" class="${L.wc === i ? 'on' : ''}">${n}</button>`).join('')}</div>`;
   else if (tab === 'kit') h = grid('kit') + '<p class="tag" style="font-size:13px;color:#a7a8ad;margin:10px 2px">Les pièces sont ajustées au dessin de chaque voiture. Purement esthétique : la tenue de route ne change pas.</p>';
   else if (tab === 'det') h = '<div class="cu-h">Vitres</div>' + grid('glass') + '<div class="cu-h">Néons</div>' + grid('neon') + colRow('nc', NEONCOL, 'Couleur des néons')
     + `<div class="cu-h">Assiette (visuel)</div><div class="cu-rng">Hauteur −<input type="range" min="0" max="6" step="1" data-rng="h" value="${L.h}"><b>${L.h} cm</b></div><div class="cu-rng">Carrossage<input type="range" min="0" max="8" step="1" data-rng="cb" value="${L.cb}"><b>${L.cb}°</b></div>`;

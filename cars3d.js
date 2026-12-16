@@ -478,7 +478,7 @@ function loadGLB(id, lo) {
 const lamb = new Map();
 function lambert(m) { if (!m || !m.isMeshStandardMaterial) return m; let r = lamb.get(m); if (r) return r;
   r = new THREE.MeshLambertMaterial({ color: m.color.clone(), map: m.map, emissive: m.emissive.clone(), emissiveMap: m.emissiveMap, transparent: m.transparent, opacity: m.opacity, side: m.side, alphaTest: m.alphaTest, depthWrite: m.depthWrite });
-  if (m.metalness > 0.5) r.color.multiplyScalar(0.75); lamb.set(m, r); return r; }
+  if (m.metalness > 0.5) r.color.multiplyScalar(0.75); r.name = m.name; /*CUSTO*/ lamb.set(m, r); return r; }
 function attachGLB(root, spec, color, P, d) {
   const ud = root.userData; if (!ud || ud.glb || !ud.body) return;
   const Rp = P.R || R, s = (P.a + P.b) / Math.max(0.5, d.zF - d.zR);

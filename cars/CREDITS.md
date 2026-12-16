@@ -61,3 +61,20 @@ Sketchfab via Objaverse, CC BY 4.0, allégés (patches/decor-meteo/prop.mjs) ; t
 
 ## Son du screamer ROBERT (robert.js)
 - « Squeaky Jumpscare 2 » par Sapisvr — https://freesound.org/s/371708/ — CC0 1.0 (domaine public). Raccourci à 0,8 s.
+
+## Jantes et ailerons de la customisation (cars/rims/, custo.js)
+Modèles Sketchfab récupérés via Objaverse, CC BY 4.0, adaptés (axe et taille normalisés, matériaux remplacés, textures et logos retirés, allégés). Noms dans le jeu inventés.
+- sport (6 branches course) : « Volk TE37XT Custom Tuner » par blakebella, CC BY 4.0, https://sketchfab.com/3d-models/4aa3d29010d149b3bda33e4bedde5e2a
+- multi (Multi-rayons) : « Enkei Nt03+m Wheels » par flathat3d, CC BY 4.0, https://sketchfab.com/3d-models/6d31c56557b945a5abd4015884461dc4
+- retro (Rétro 8 branches) : « WATANABE rim » par UzairAnis, CC BY 4.0, https://sketchfab.com/3d-models/6c83174ec049413bbc214cb5e64e674e
+- star (Étoile à rebord riveté) : « Work Equip 03 Wheel » par Juff22, CC BY 4.0, https://sketchfab.com/3d-models/014a2475020b4d44b2fa8461d7a26c1a
+- rallye (Rallye ajourées) : « Fifteen52 Inspired rally rim » par jpepe, CC BY 4.0, https://sketchfab.com/3d-models/a0c9aae9fb5d4a2fbf8c2152ff64b47f
+- aero (Disques aéro) : « Rotiform Aerodisc WIP. » par ivan_, CC BY 4.0, https://sketchfab.com/3d-models/3d988f20f4aa4c9788ef08c9727d116c
+- mesh (Rayons en Y) : « BBS Wheel » par Serjogasan, CC BY 4.0, https://sketchfab.com/3d-models/f7790f517f3e42fb91a00fb9a0405cd6
+- yspoke (Fines croisées) : « Vossen LC109T » par jonver87, CC BY 4.0, https://sketchfab.com/3d-models/3fe9676878634ec183068252cb2d52fd
+- concave (Concaves 10 rayons) : « VOSSEN VFS1 » par jonver87, CC BY 4.0, https://sketchfab.com/3d-models/b5ecbbe9ce254c20941d9db6dc3be57b
+- deep (Deep dish 3 pièces) : « Work Meister S1 3P Wheel » par alexanderlyreo, CC BY 4.0, https://sketchfab.com/3d-models/7205c04f3cb24a7dbdaf6a304fb31f21
+- turbine (Turbine) : « BBS Turbofan Wheel » par l-odin, CC BY 4.0, https://sketchfab.com/3d-models/67fc5dc7cb624908bdb86442e6bec99c
+- or (Croisillons dorés) : « BBS LM » par Lexyc16, CC BY 4.0, https://sketchfab.com/3d-models/93fbcf56ebab4be99f00b8b1246b6010
+- w_touge (Aileron sur pieds) : « Universal Spoiler 2 » par the_86_guy, CC BY 4.0, https://sketchfab.com/3d-models/d5ba2afc8faa496d95b64cb985b94a69
+- w_gt (Aileron GT carbone) : « Universal Spoiler 1 » par the_86_guy, CC BY 4.0, https://sketchfab.com/3d-models/5e118ed64b6b4cdb9b5a2931c06a0bc4
