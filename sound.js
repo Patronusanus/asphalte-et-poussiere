@@ -69,6 +69,18 @@ class Backfire {
     // rupteur
     if (thr > 0.8 && hi > 0.985 && this.cool <= 0 && R() < dt * 5 * Math.min(2, tn.pops)) { out.push({ k: 0.35 + R() * 0.3, kind: 'limiter' }); this.cool = 0.08; }
     this.pThr = thr; this.pGear = gear; this.pRpm = rpm;
+    return this.gate(out, dt);
+  }
+  // tri : une pétarade entendue = une flamme vue, donc on garde peu de détonations (Lucas : flammes plus rares mais à chaque pop).
+  // Rafale courte autorisée juste après la première (pan-pan-pan), puis temps de repos.
+  gate(evs, dt) {
+    this.gc = (this.gc || 0) - dt; this.gb = (this.gb || 0) - dt; const out = [];
+    for (const e of evs) {
+      if (this.gb > 0 && this.gn < 3) { out.push(e); this.gn++; continue; }
+      if (this.gc > 0) continue;
+      const big = e.k >= 0.6 && e.kind !== 'limiter';
+      if (big || Math.random() < (e.kind === 'crackle' ? 0.12 : 0.3)) { out.push(e); this.gc = (big ? 1.1 : 0.7) + Math.random() * 1.0; this.gb = big ? 0.35 : 0; this.gn = 1; }
+    }
     return out;
   }
 }
@@ -220,12 +232,13 @@ class EngineSound {
     else if (own && this.pGear && gear !== this.pGear && gear > 0 && !this.real) this.burst(tn.box >= 2 ? 3200 : 1500, 1.5, tn.box >= 2 ? 0.03 : 0.05, tn.box >= 2 ? 0.12 : 0.05, 'bandpass');
     this.pGear = gear;
     // pétarades (lever de pied, passages, anti-lag, rupteur) : le son, et la file pour les flammes
-    for (const ev of this.bf.update(rpm, red, thrRaw, own ? gear : 1, dt)) { this.backfire(ev.k); this.popQ.push(ev); if (this.popQ.length > 12) this.popQ.shift(); }
+    const FLc = window.Flammes && window.Flammes.cfg, popsOK = !FLc || !!FLc(this.spec);
+    for (const ev of this.bf.update(rpm, red, thrRaw, own ? gear : 1, dt)) { if (!popsOK) continue; this.backfire(ev.k); this.popQ.push(ev); if (this.popQ.length > 12) this.popQ.shift(); }
     // petits crépitements de fond au lever de pied à haut régime
     this.popT -= dt;
     const FLm = window.Flammes && window.Flammes.FL, crack = !this.real || tn.exh >= 1 || tn.al || !FLm || FLm[this.spec.id];
     if (crack && thr < 0.1 && rpm > red * 0.55 && this.popT <= 0 && Math.random() < dt * (this.spec.cat === 'rally' || this.spec.cat === 'drift' ? 9 : 4) * (this.real ? 0.25 : 1) * (1 + 0.5 * tn.exh)) {
-      if (this.fx && this.fx.pops) window.RealSounds.oneShot(this.ctx, this.out, this.fx.pops, window.RealSounds.FX.pops.small, 0.3 * (1 + 0.3 * tn.exh));
+      if (!popsOK) { this.popT = 0.5; } else if (this.fx && this.fx.pops) { window.RealSounds.oneShot(this.ctx, this.out, this.fx.pops, window.RealSounds.FX.pops.small, 0.3 * (1 + 0.3 * tn.exh)); this.popQ.push({ k: 0.35, kind: 'crackle' }); }
       else if (!this.real) this.burst(180 + Math.random() * 220, 1.2, 0.06 + Math.random() * 0.06, 0.5 * (1 + 0.2 * tn.exh), 'lowpass');
       this.popT = this.real ? 0.25 : 0.05; }
     this.prevThr = thr;

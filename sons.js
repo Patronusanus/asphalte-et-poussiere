@@ -43,7 +43,7 @@ class GrainEngine {
     // index par bandes de fréquence (log)
     this.bins = []; for (let i = 0; i < 48; i++) this.bins.push([]);
     for (let i = 0; i < this.n; i++) this.bins[this.bin(this.f0[i])].push(i);
-    this.next = 0; this.cur = -1; this.len = 0.09; this.hop = 0.045;
+    this.next = 0; this.cur = -1; this.len = 0.13; this.hop = 0.065; this.picks = 0;
   }
   bin(f) { return clamp(Math.floor(Math.log(f / 20) / Math.log(600 / 20) * 48), 0, 47); }
   pick(f, pref) {
@@ -64,8 +64,8 @@ class GrainEngine {
       // continuité : on continue de lire l'enregistrement tant qu'il reste au bon régime
       let i = -1;
       if (this.cur >= 0) { const p = this.curPos; let j = this.cur; while (j + 1 < this.n && this.pos[j + 1] <= p) j++;
-        if (Math.abs(Math.log(this.f0[j] / fe)) < 0.06 && !(pref && this.dir[j] === -pref) && this.pos[j + 1] - this.pos[j] < 0.1) i = j; }
-      if (i < 0) { i = this.pick(fe, pref); if (i < 0) break; this.curPos = this.pos[i]; }
+        if (Math.abs(Math.log(this.f0[j] / fe)) < 0.16 && this.pos[j + 1] - this.pos[j] < 0.3 && p - this.pos[j] < 0.3) i = j; } // on lit l'enregistrement en continu tant qu'il reste proche (la vitesse de lecture corrige)
+      if (i < 0) { i = this.pick(fe, pref); if (i < 0) break; this.curPos = this.pos[i]; this.picks++; }
       this.cur = i;
       const rate = clamp(f / this.f0[i], 0.5, 2.5), gn = Math.pow(10, clamp((this.ref - this.db[i]) / 20, -0.5, 0.5) * 0.7);
       const s = ctx.createBufferSource(); s.buffer = this.buf; s.playbackRate.value = rate;
@@ -91,18 +91,49 @@ function loopNode(ctx, dest, buf, a, b) {
   const g = ctx.createGain(); g.gain.value = 0; s.connect(g); g.connect(dest); s.start(ctx.currentTime, a); return { s, g };
 }
 
-// crissements réels : on remplace les sources synthétiques de game.js (AU.sqSrc, AU.sq2Src, souffle de AU.skid) par des boucles enregistrées
+// crissements réels, en couches selon ce que fait le pneu (Lucas : « le son doit varier selon la contrainte ») :
+//  glisse  = pneu à la limite en virage (chant aigu), derive = grosse dérive / frein à main (hurlement rauque),
+//  patine  = roues motrices qui patinent (burn), bloque = roue bloquée au freinage (raclement).
+// Les couches remplacent la source synthétique de game.js (AU.sqSrc) : elles passent par AU.sqLP → AU.sq (volume global,
+// filtre selon la vue et panoramique calculés par game.js). Le souffle de AU.skid ne sert plus qu'au gravier.
 let tyreDone = null;
+function tyreState(car) { // mesures roue par roue (mêmes grandeurs que tyreNoise de game.js)
+  const o = { e: 0, lat: 0, spin: 0, lock: 0, dirt: 0, n: 0 }; if (!car || car.air || !car.wheels) return o;
+  for (const wh of car.wheels) { if (!wh.contact) continue; o.n++; if (wh.dirt) { o.dirt++; continue; }
+    const ld = clamp(wh.Fz / (wh.Fzs || 3000), 0, 2.6), e = clamp((wh.s - 0.68) / 0.55, 0, 1.8), vf = clamp(Math.sqrt((wh.slipV || 0) / 3.5), 0, 1.5), a = e * Math.pow(ld, 0.7) * vf;
+    const lock = wh.kappa < -0.35 && Math.abs(wh.omega * car.P.R) < Math.abs(wh.vlong) * 0.5, spin = wh.kappa > 0.3;
+    if (lock) o.lock += a; else if (spin) o.spin += a; else o.lat += a; o.e = Math.max(o.e, e); }
+  return o; }
 function tyres() {
-  const G = window.__game, AU = G && G.au; if (!AU || !AU.ctx || tyreDone === AU.ctx || !FX.tyre) return;
-  tyreDone = AU.ctx; const ctx = AU.ctx;
-  buffer(ctx, FX.tyre.file).then(b => { if (!b) return;
-    const L = FX.tyre.loop, mk = (dest, off) => { const s = ctx.createBufferSource(); s.buffer = b; s.loop = true; s.loopStart = L[0]; s.loopEnd = L[1]; s.connect(dest); s.start(ctx.currentTime, L[0] + off); return s; };
-    try { if (AU.sqSrc && AU.sqLP) { AU.sqSrc.disconnect(); const s = mk(AU.sqLP, 0); const o = AU.sqSrc; setInterval(() => { s.playbackRate.value = clamp(o.playbackRate.value, 0.7, 1.4); }, 100); } } catch (e) {}
-    try { if (AU.sq2Src && AU.sq2) { AU.sq2Src.disconnect(); mk(AU.sq2, (L[1] - L[0]) / 2); } } catch (e) {}
+  const G = window.__game, AU = G && G.au; if (!AU || !AU.ctx || tyreDone === AU.ctx || !FX.tyres) return;
+  tyreDone = AU.ctx; const ctx = AU.ctx, T = FX.tyres, names = Object.keys(T.layers);
+  Promise.all(names.map(n => buffer(ctx, T.layers[n].file))).then(bufs => {
+    if (bufs.some(b => !b) || !AU.sqSrc || !AU.sqLP) return;
+    try { AU.sqSrc.disconnect(); } catch (e) {}
+    const L = {};
+    names.forEach((n, i) => { const b = bufs[i], s = ctx.createBufferSource(), g = ctx.createGain(); s.buffer = b; s.loop = true; g.gain.value = 0;
+      s.connect(g); g.connect(AU.sqLP); s.start(ctx.currentTime, Math.random() * b.duration); L[n] = { s, g, r: T.layers[n].rate || 1, ph: Math.random() * 6 }; });
+    // adversaire proche (AU.sq2) : couche « glisse » ou « dérive » selon son état
+    let opp = null; try { if (AU.sq2Src && AU.sq2) { AU.sq2Src.disconnect(); opp = {};
+      for (const n of ['glisse', 'derive']) { const b = bufs[names.indexOf(n)], s = ctx.createBufferSource(), g = ctx.createGain(); s.buffer = b; s.loop = true; g.gain.value = 0; s.connect(g); g.connect(AU.sq2); s.start(ctx.currentTime, Math.random() * b.duration); opp[n] = { s, g }; } } } catch (e) {}
+    let w = { glisse: 0, derive: 0, patine: 0, bloque: 0 }, t0 = ctx.currentTime; window.RealSounds.tyreW = w;
+    setInterval(() => { const pl = G.player; if (!pl || ctx.state !== 'running') return; const now = ctx.currentTime, st = tyreState(pl);
+      const tot = st.lat + st.spin + st.lock + 1e-6, drift = clamp((st.e - 0.55) / 0.6, 0, 1);
+      const tgt = { glisse: st.lat / tot * (1 - drift), derive: st.lat / tot * drift, patine: st.spin / tot, bloque: st.lock / tot };
+      let sum = 0; for (const n in tgt) sum += tgt[n] * tgt[n]; sum = Math.sqrt(sum) || 1;
+      const base = AU.sqSrc ? clamp(AU.sqSrc.playbackRate.value, 0.65, 1.3) : 1; // hauteur calculée par game.js (vitesse, charge, blocage)
+      for (const n in L) { const x = L[n]; w[n] += ((tgt[n] || 0) / sum - w[n]) * 0.35; x.g.gain.setTargetAtTime(w[n] * (T.layers[n].gain || 1), now, 0.05);
+        // légère dérive lente de la hauteur pour que la boucle ne sonne jamais pareil
+        x.s.playbackRate.setTargetAtTime(base * x.r * (1 + 0.035 * Math.sin((now - t0) * 0.37 + x.ph) + 0.02 * Math.sin((now - t0) * 1.13 + x.ph * 2)), now, 0.08); }
+      if (opp) { let best = null, bd = 1e9; const cam = G.camera; for (const c of G.cars || []) { if (c === pl || c.remote || !c.wheels || !cam) continue; const d = cam.position.distanceTo(c.mesh.position); if (d < bd) { bd = d; best = c; } }
+        const os = best ? tyreState(best) : null, od = os ? clamp((os.e - 0.55) / 0.6, 0, 1) : 0;
+        opp.glisse.g.gain.setTargetAtTime(1 - od, now, 0.08); opp.derive.g.gain.setTargetAtTime(od, now, 0.08); }
+      }, 50);
   });
+  // gravier : boucle réelle, coupée sur l'asphalte (sinon un blocage de roue sur le bitume jouait du gravier)
   if (FX.gravel) buffer(ctx, FX.gravel.file).then(b => { if (!b || !AU.skidF || !AU.skid) return;
-    try { AU.skidF.disconnect(); const s = ctx.createBufferSource(); s.buffer = b; s.loop = true; s.loopStart = FX.gravel.loop[0]; s.loopEnd = FX.gravel.loop[1]; s.connect(AU.skid); s.start(ctx.currentTime, FX.gravel.loop[0]); } catch (e) {} });
+    try { AU.skidF.disconnect(); const s = ctx.createBufferSource(), g = ctx.createGain(); s.buffer = b; s.loop = true; s.loopStart = FX.gravel.loop[0]; s.loopEnd = FX.gravel.loop[1]; s.connect(g); g.connect(AU.skid); s.start(ctx.currentTime, FX.gravel.loop[0]);
+      setInterval(() => { const st = tyreState(G.player); g.gain.setTargetAtTime(st.dirt > 0 ? 1 : 0, ctx.currentTime, 0.06); }, 100); } catch (e) {} });
 }
 setInterval(tyres, 500);
 

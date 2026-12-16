@@ -136,7 +136,7 @@ const stats = { n: 0 };
 function fire(S, k) {
   stats.n++; if (!S.fx) return;
   const n = S.fx.tips.length;
-  for (let i = 0; i < n; i++) { const f = S.fx.tips[i]; if (n > 2 && Math.random() < 0.25) continue; // sorties multiples : pas toutes à chaque fois
+  const keep = Math.floor(Math.random() * n); for (let i = 0; i < n; i++) { const f = S.fx.tips[i]; if (n > 2 && i !== keep && Math.random() < 0.25) continue; // sorties multiples : pas toutes à chaque fois
     const kk = k * (0.8 + Math.random() * 0.4);
     f.dur = 0.05 + 0.09 * kk + Math.random() * 0.04; f.life = f.dur; f.len = (0.25 + 0.55 * kk) * S.cfg.k; f.o.visible = true; }
 }
@@ -165,10 +165,8 @@ function loop() {
         const snd = (function () { try { return JSON.parse(localStorage.getItem('ap_opts') || '{}').sound; } catch (e) { return 1; } })();
         if (snd !== 0) for (const e of evs) ES().popAt(AU.ctx, AU.master, AU.noise, e.k * 0.8, dist); }
     }
-    // flammes rares : seulement sur les grosses détonations, avec un temps de repos entre deux (Lucas : « elles doivent être plus rares »)
-    S.cd = (S.cd || 0) - dt;
-    for (const e of evs) { if (S.cd > 0 || e.kind === 'crackle' || e.kind === 'limiter' || e.k < 0.7) continue;
-      if (Math.random() < (e.kind === 'al' ? 0.18 : e.kind === 'shift' ? 0.3 : 0.4)) { fire(S, e.k); S.cd = 1.6 + Math.random() * 2.5; } }
+    // une pétarade = une flamme (la rareté est décidée en amont par Backfire.gate dans sound.js)
+    for (const e of evs) fire(S, e.kind === 'crackle' || e.kind === 'limiter' ? Math.max(0.45, e.k) : e.k);
     if (!S.fx) continue;
     for (const f of S.fx.tips) {
       if (f.life <= 0) { if (f.o.visible) f.o.visible = false; continue; }
