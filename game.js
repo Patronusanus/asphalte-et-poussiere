@@ -1715,7 +1715,7 @@ function renderMaps() { if (window.CourseLibre) CourseLibre.addMaps(); /*LIBRE-M
 }
 function openGarage() {
   { const al = allowedCats(), pref = al.includes(curCat) && (selMode.id === 'chrono' || selMode.id === 'libre') ? curCat : ((selMode.id === 'chrono' || selMode.id === 'libre') /*LIBRE-GARAGE*/ && (selMap.surface === 'dirt' || selMap.surface === 'sand') ? 'rally' : al[0]);
-    if (pref !== selCar.cat) { curCat = pref; selCar = CARS.find(c => c.cat === pref); selColor = selCar.color; }
+    { const c = autoCar(pref); if (c !== selCar) { selCar = c; selColor = c.color; } curCat = selCar.cat; } /*AUTOCAR*/
     renderCars(); show('sCar'); }
 }
 const perfCache = {};
@@ -1729,12 +1729,18 @@ function carPerf(spec) {
 }
 // chaque mode n'accepte que sa catégorie de voitures (le contre-la-montre accepte tout)
 const MODE_CATS = { course: ['street'], drift: ['drift'], touge: ['touge'], rallye: ['rally'] };
+function autoCar(pref) { /*AUTOCAR-FN*/ // dernière voiture du mode si possible, sinon une voiture possédée et autorisée
+  const al = allowedCats(), own = c => !window.ECO || !ECO.owns || ECO.owns('car_' + c.id), ok = c => c && al.includes(c.cat) && own(c);
+  const last = CARS.find(c => c.id === store.get('lastcar_' + selMode.id, ''));
+  return [last, selCar.cat === pref ? selCar : null].find(ok) || CARS.find(c => c.cat === pref && own(c)) || (ok(selCar) && selCar.cat !== 'fusee' ? selCar : null)
+    || CARS.find(c => al.includes(c.cat) && c.cat !== 'fusee' && own(c)) || CARS.find(c => c.cat === pref) || selCar;
+}
 function allowedCats() { return [...(MODE_CATS[selMode.id] || CATS.map(c => c.id).filter(i => i !== 'fusee')), 'fusee']; } /*FUSEE*/
 /*GLB-LOBBY*/ addEventListener('carmodel', e => { if (state === 'race' || !lobby) return; if (selCar && e.detail === selCar.id) { try { renderCars(); } catch (er) { try { showroomCar(); } catch (e2) { console.warn(e2); } } } const di = lobby.decorIds || []; if (di.includes(e.detail)) { try { lobby.decorCars(di.map(id => CARS.find(c => c.id === id))); } catch (er) { console.warn(er); } } }); // modèle 3D détaillé arrivé : on rafraîchit le garage
 function renderCars() {
   $('cMode2').textContent = selMode.name; $('cMap').textContent = selMap.name;
   $('catTabs').innerHTML = allowedCats().flatMap(cat => (CLASSES[cat] || []).filter(k => CARS.some(c => c.cat === cat && c.cls === k.id)).map(k => ({ cat, k }))).map(({ cat, k }) => `<button data-c="${cat}" data-k="${k.id}" class="${cat === curCat && k.id === selCar.cls ? 'sel' : ''}" title="${k.d || ''}">${k.name}${window.ECO && ECO.clsLocked && ECO.clsLocked(cat, k.id) ? ' 🔒' : ''}</button>`).join('');
-  for (const b of $('catTabs').children) b.onclick = () => { curCat = b.dataset.c; selCar = CARS.find(c => c.cat === curCat && c.cls === b.dataset.k) || CARS.find(c => c.cat === curCat); selColor = selCar.color; renderCars(); };
+  for (const b of $('catTabs').children) b.onclick = () => { curCat = b.dataset.c; selCar = CARS.find(c => c.cat === curCat && c.cls === b.dataset.k && (!window.ECO || ECO.owns('car_' + c.id))) || CARS.find(c => c.cat === curCat && c.cls === b.dataset.k) || CARS.find(c => c.cat === curCat); selColor = selCar.color; renderCars(); }; /*AUTOCAR-TAB*/
   const sp = selCar, pf = carPerf(sp), list = CARS.filter(c => c.cat === curCat && c.cls === sp.cls), k = list.indexOf(sp);
   $('carName').textContent = sp.name; $('carSub').textContent = `${clsOf(sp).name} · ${k + 1} / ${list.length} · ${{ RWD: 'Propulsion', FWD: 'Traction', AWD: '4 roues motrices' }[sp.drive]}`;
   $('carDesc').textContent = sp.desc;
@@ -1762,7 +1768,7 @@ $('fImport').onchange = e => {
 $('bUnimport').onclick = () => { delete imported[selCar.id]; $('impInfo').textContent = ''; renderCars(); dispatchEvent(new CustomEvent('carimport', { detail: { id: selCar.id, buf: null } })); /*NETMODEL*/ };
 $('prevCar').onclick = () => cycleCar(-1); $('nextCar').onclick = () => cycleCar(1);
 for (const b of document.querySelectorAll('[data-back]')) b.onclick = () => show(b.dataset.back);
-$('bGo').onclick = () => { try { startRace(); } catch (e) { console.error(e); alertBox('Erreur au lancement : ' + e.message); } };
+$('bGo').onclick = () => { try { if (selMode) store.set('lastcar_' + selMode.id, selCar.id); /*AUTOCAR-LAST*/ startRace(); } catch (e) { console.error(e); alertBox('Erreur au lancement : ' + e.message); } };
 $('pResume').onclick = togglePause;
 $('pRestart').onclick = () => { paused = false; $('oPause').classList.remove('on'); if (AU.ctx) AU.ctx.resume(); startRace(); };
 $('pQuit').onclick = quitToMenu; $('eMenu').onclick = quitToMenu;
@@ -1815,7 +1821,7 @@ addEventListener('keydown', e => { if (state === 'menu' && e.code === 'Escape') 
 makeTextures(); applyQuality(); showroom = buildShowroom(); renderModes(); showroomCar(); show('sMain');
 if (window.CarLoad) CarLoad.boot(); else $('boot').remove(); /*CHARGEMENT*/
 requestAnimationFrame(frame);
-window.__game = { /*REPLAY*/ render: () => renderer.render(scene, camera), get renderer() { return renderer; }, get map() { return map; }, get skyMesh() { return skyMesh; }, get sun() { return sun; }, get headL() { return headL; }, emitSmoke, updateFx(d) { updateFx(d); updateSplash(d); }, get camMode() { return camMode; }, set camMode(v) { camMode = v; }, camReset() { if (cockMesh) { cockpitShow(false); cockMesh = null; } }, camera, get cars() { return cars; }, get track() { return track; }, get player() { return player; }, startRace, setSel(m, mp, c) { selMode = MODES.find(x => x.id === m); selMap = MAPS.find(x => x.id === mp); selCar = CARS.find(x => x.id === c); selColor = selCar.color; }, carPerf, keys, Track, MAPS, scene: () => scene,
+window.__game = { /*REPLAY*/ render: () => renderer.render(scene, camera), get renderer() { return renderer; }, get map() { return map; }, get skyMesh() { return skyMesh; }, get sun() { return sun; }, get headL() { return headL; }, emitSmoke, updateFx(d) { updateFx(d); updateSplash(d); }, get camMode() { return camMode; }, set camMode(v) { camMode = v; }, camReset() { if (cockMesh) { cockpitShow(false); cockMesh = null; } }, camera, get cars() { return cars; }, get track() { return track; }, get player() { return player; }, startRace, setSel(m, mp, c) { selMode = MODES.find(x => x.id === m); selMap = MAPS.find(x => x.id === mp); selCar = CARS.find(x => x.id === c); selColor = selCar.color; }, carPerf, keys, Track, MAPS, scene: () => scene, autoCar: () => autoCar(selCar.cat), /*AUTOCAR-API*/
   lagS, GX, get state() { return state; }, get raceT() { return raceT; }, get cdT() { return cdT; }, set cdT(v) { cdT = v; }, get raceId() { return raceId; }, get au() { return AU; }, get lobby() { return lobby; }, get paused() { return paused; }, get net() { return NETH; }, flash: (t, d) => flash(t, d), /*FUSEE-API*/ get sess() { return sess; }, get mode() { return mode; },
   sel: () => ({ mode: selMode, map: selMap, car: selCar, color: selColor }), setMode(m, mp) { selMode = MODES.find(x => x.id === m) || selMode; selMap = MAPS.find(x => x.id === mp) || selMap; },
   setCar(c, col) { const s = CARS.find(x => x.id === c); if (s) { selCar = s; curCat = s.cat; selColor = col || s.color; } }, openGarage, show, showResults, quitToMenu, CARS, MODES, Car, allowedCats,

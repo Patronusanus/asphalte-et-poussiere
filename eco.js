@@ -302,7 +302,7 @@ function pickMap(random) {
 function fixCar() { // voiture autorisée par le mode ET possédée
   const al = G.allowedCats(), car = G.sel().car;
   if (al.includes(car.cat) && owns('car_' + car.id)) return;
-  const c = CARS.find(x => al.includes(x.cat) && owns('car_' + x.id)); if (c) G.setCar(c.id);
+  const c = (G.autoCar && G.autoCar()) || CARS.find(x => al.includes(x.cat) && owns('car_' + x.id)); if (c && al.includes(c.cat) && owns('car_' + c.id)) G.setCar(c.id); /*AUTOCAR-MULTI*/
 }
 function openMulti() { pickMap(); renderMulti(); G.show('sMulti'); loadRank(); }
 for (const b of $('mSeg').children) b.onclick = () => { if (M.search) return; M.k = b.dataset.k; renderMulti(); };
