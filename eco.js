@@ -14,7 +14,7 @@ const esc = s => String(s).replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;
 const nf = n => Math.round(n).toLocaleString('fr-FR');
 
 // ======================= Catalogue =======================
-const WELCOME = 300, EARN_MAX = 300, EARN_GAP = 40000, DAY_MAX = 12000, GAIN_MIN = 100; // fin de course : 100 à 300 selon la performance
+const WELCOME = 10000, EARN_MAX = 300, EARN_GAP = 40000, DAY_MAX = 12000, GAIN_MIN = 100; // fin de course : 100 à 300 selon la performance
 // voitures : les 2 moins puissantes de chaque catégorie sont offertes, les autres se paient selon le rapport poids/puissance
 const FREE = new Set();
 const GD = window.GAME_DATA, CLASSES = GD.CLASSES, clsOf = GD.clsOf; /*CLS-ECO*/
