@@ -239,11 +239,11 @@ class Track {
           const sg = Math.cos(h + Math.PI / 2) > Math.cos(h - Math.PI / 2) ? 1 : -1;
           arc(18 + R() * 8, sg * Math.PI * (0.92 + R() * 0.1)); lastHP = s;
         } else if (t < 0.72) {
-          let ang = (0.3 + R() * 1.2) * (R() < 0.5 ? 1 : -1); const r = 32 + R() * 120;
+          let ang = (0.34 + R() * 1.32) * (R() < 0.5 ? 1 : -1); const r = 25 + Math.pow(R(), 1.45) * 117;
           if (Math.cos(h + ang) < -0.25 || (x > 280 && Math.sin(h + ang) > 0.3) || (x < -280 && Math.sin(h + ang) < -0.3)) ang = -ang;
           if (Math.cos(h + ang) < -0.5) ang *= 0.3;
           arc(r, ang);
-        } else straight(25 + R() * 80);
+        } else straight(20 + R() * 68);
       }
       const finishS = s; straight(170);
       // validation : pas de croisement

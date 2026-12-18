@@ -402,7 +402,7 @@ function pushOut(stepA) {
       const k = P.r - d + 1e-4; S.x += nx * k; S.z += nz * k; const vn = S.vx * nx + S.vz * nz; if (vn < 0) { S.vx -= vn * nx; S.vz -= vn * nz; } hit = true; }
     if (!hit) break; }
 }
-function groundAt(limit) { let g = 0, id = null; for (const c of CUR) { if (c.y1 > limit || c.y1 <= g) continue; const [d] = sep(c, S.x, S.z); if (d < P.r * 0.55) { g = c.y1; id = c; } } return [g, id]; }
+function groundAt(limit) { let g = CITY.att && CITY.V ? CITY.V.altitude(S.x,S.z) : 0, id = null; for (const c of CUR) { if (c.y1 > limit || c.y1 <= g) continue; const [d] = sep(c, S.x, S.z); if (d < P.r * 0.55) { g = c.y1; id = c; } } return [g, id]; }
 function ceilingAt(from) { let g = 1e9; for (const c of CUR) { if (c.y0 < from || c.y0 >= g) continue; const [d] = sep(c, S.x, S.z); if (d < P.r * 0.9) g = c.y0; } return g; }
 
 // ---------- sons (Web Audio, synthétisés) ----------
@@ -643,10 +643,14 @@ function prompts() {
   else if (!S.inside && S.x > 13 && S.x < 19 && S.z > -5 && S.z < 2) t = 'Ton garage<small>Entre par le rideau ouvert</small>';
   else if (S.inside && Math.hypot(S.x, S.z) < 5.2 && dyn.cTurn) t = (G.sel && G.sel().car ? G.sel().car.name : 'Ta voiture') + '<small>Ta voiture du moment · tu pourras la conduire en ville à l\'étape suivante</small>';
   else if (S.inside && Math.hypot(S.x - 7.4, S.z - 2.4) < 2.6) t = 'Table des cartes<small>Monte dessus en sautant !</small>';
+  else if (V && S.x > 183 && S.x < 260 && Math.min(Math.abs(S.z+40),Math.abs(S.z-140)) < 12) t = 'Route des deux cols<small>Suivre la route vers les montagnes</small>';
   else if (V && !S.inside) { const T = V.traffic; let best = 9; for (const c of T.all) { const d = Math.hypot(c.x - S.x, c.z - S.z); if (d < best) best = d; } if (best < 3.2) t = 'Voiture<small>Monter dedans : étape suivante du freeroam</small>'; }
   if (t !== S.prompt) { S.prompt = t; if (t) promptEl.innerHTML = t; promptEl.classList.toggle('on', !!t); }
   $('frSt0').classList.toggle('on', S.c < 0.5 && !S.sprint); $('frSt1').classList.toggle('on', !!S.sprint && S.c < 0.5); $('frSt2').classList.toggle('on', S.c >= 0.5);
-  const w = S.inside ? 'GARAGE · À PIED' : 'EN VILLE · À PIED'; const we = $('frWhere'); if (we.textContent !== w) we.textContent = w;
+  const w = S.inside ? 'GARAGE · À PIED' : S.x > 250
+    ? (S.z < 0 ? 'COL DES PINS' : 'COL DU LACET') + ' · ' + Math.round(V ? V.altitude(S.x,S.z) : S.y) + ' m'
+    : 'EN VILLE · À PIED';
+  const we = $('frWhere'); if (we.textContent !== w) we.textContent = w;
 }
 
 // ---------- caméra 3e personne : ne traverse pas les murs ----------

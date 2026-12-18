@@ -225,6 +225,88 @@ const NI = g => { const r = g.index ? g.toNonIndexed() : g; if (!r.attributes.no
 const LM = (x, y, z, rx, ry, rz, sx, sy, sz) => new THREE.Matrix4().compose(new THREE.Vector3(x, y, z), new THREE.Quaternion().setFromEuler(new THREE.Euler(rx || 0, ry || 0, rz || 0)), new THREE.Vector3(sx || 1, sy || sx || 1, sz || sx || 1));
 
 // ---------- construction ----------
+// Route des deux cols. Le sol et les pas utilisent les m?mes triangles.
+function alpineLoop(group, low, shadows) {
+  const rand=rng(4139), x0=216, z0=-315, size=640, n=low?80:128, step=size/n;
+  const smooth=t=>{t=clamp(t,0,1);return t*t*(3-2*t);};
+  const geo=new THREE.PlaneGeometry(size,size,n,n).rotateX(-Math.PI/2).translate(x0+320,0,z0+320);
+  const p=geo.attributes.position;
+  for(let i=0;i<p.count;i++){
+    const x=p.getX(i), z=p.getZ(i);
+    const fade=smooth((x-234)/342)*smooth((856-x)/108)*smooth((320-Math.abs(z-5))/105);
+    const saddle=45+7*Math.cos((x-552)/53)+5*Math.sin(z/66)+2*Math.sin((x+z)/38);
+    p.setY(i,fade*saddle);
+  }
+  geo.computeVertexNormals();
+  function altitude(x,z){
+    const u=(x-x0)/step,v=(z-z0)/step;
+    if(u<0||v<0||u>=n||v>=n)return 0;
+    const i=Math.floor(u),j=Math.floor(v),a=u-i,b=v-j,k=i+j*(n+1);
+    const right=p.getY(k+1),down=p.getY(k+n+1);
+    return a+b<=1 ? (1-a-b)*p.getY(k)+a*right+b*down :
+      (a+b-1)*p.getY(k+n+2)+(1-b)*right+(1-a)*down;
+  }
+  const route=new THREE.CatmullRomCurve3([
+    [216,-40],[270,-40],[324,-88],[300,-160],[352,-188],[397,-129],
+    [370,-57],[407,-26],[469,-65],[449,-150],[496,-183],[560,-114],
+    [618,-158],[698,-174],[743,-109],[707,-52],[644,-71],[595,-28],
+    [624,13],[718,39],[739,111],[684,168],[598,122],[542,184],
+    [483,151],[516,79],[477,40],[420,89],[404,167],[342,182],[278,141],[216,140]
+  ].map(([x,z])=>new THREE.Vector3(x,0,z))).getPoints(620);
+  const res=low?1024:2048;
+  const tex=ctex(res,res,(g,w,h)=>{
+    g.scale(w/size,h/size);g.translate(-x0,-z0);
+    g.fillStyle='#6b8049';g.fillRect(x0,z0,size,size);
+    for(let i=0;i<1300;i++){
+      g.fillStyle=i%2?'rgba(42,65,41,.12)':'rgba(191,176,112,.11)';
+      g.beginPath();g.arc(x0+rand()*size,z0+rand()*size,4+rand()*18,0,TAU);g.fill();
+    }
+    g.beginPath();for(const pt of route)g.lineTo(pt.x,pt.z);
+    g.lineJoin='round';
+    for(const [width,color] of [[12,'#9b917c'],[9,'#515559'],[8,'#e1decb'],[7.35,'#53575b'],[.32,'#eee8cf']]){
+      if(width<1)g.setLineDash([4,6]);
+      g.strokeStyle=color;g.lineWidth=width;g.stroke();
+    }
+    grain(g,size,size,45000,.14,.6,rand);
+  });
+  tex.wrapS=tex.wrapT=THREE.ClampToEdgeWrapping;tex.anisotropy=low?2:8;
+  const land=new THREE.Mesh(geo,new THREE.MeshLambertMaterial({map:tex}));
+  land.receiveShadow=shadows;land.userData.cull=true;geo.computeBoundingSphere();group.add(land);
+  const count=low?240:700, matrix=new THREE.Matrix4();
+  const pine=new THREE.InstancedMesh(new THREE.ConeGeometry(1,1,7),new THREE.MeshLambertMaterial(),count);
+  pine.geometry.boundingSphere=new THREE.Sphere(new THREE.Vector3(528,30,5),380);
+  pine.userData.cull=true;
+  for(let i=0;i<count;i++){
+    const x=260+rand()*535,z=rand()*510-250;
+    if(route.some(pt=>(pt.x-x)**2+(pt.z-z)**2<105)){i--;continue;}
+    const h=5+rand()*12;
+    matrix.makeScale(h*.19,h,h*.19).setPosition(x,altitude(x,z)+h*.4,z);
+    pine.setMatrixAt(i,matrix);pine.setColorAt(i,new THREE.Color(0x244932).convertSRGBToLinear().multiplyScalar(.7+rand()*.85));
+  }
+  group.add(pine);
+  // Balises réfléchissantes en bord de chaussée, espacées selon la distance réelle.
+  const posts=[];
+  let distance=0;
+  for(let i=1;i<route.length-1;i++){
+    distance+=route[i].distanceTo(route[i-1]);
+    if(distance<18)continue;
+    distance-=18;
+    const dir=route[i+1].clone().sub(route[i-1]).normalize();
+    for(const side of [-5.2,5.2]){
+      const x=route[i].x+side*dir.z,z=route[i].z-side*dir.x;
+      posts.push([x,altitude(x,z),z]);
+    }
+  }
+  for(const [w,h,dy,color] of [[.16,1,.46,0xe6e5d8],[.18,.19,.77,0xc34323]]){
+    const markers=new THREE.InstancedMesh(new THREE.BoxGeometry(w,h,w),new THREE.MeshLambertMaterial({color}),posts.length);
+    posts.forEach(([x,y,z],i)=>markers.setMatrixAt(i,matrix.makeTranslation(x,y+dy,z)));
+    markers.geometry.boundingSphere=geo.boundingSphere.clone();
+    markers.userData.cull=true;
+    group.add(markers);
+  }
+  return altitude;
+}
+
 function build(opts) {
   const q = opts.q, low = !!opts.low, R = rng(1234567), shadows = q > 0 && !low;
   const group = new THREE.Group(); group.name = 'ville';
@@ -674,7 +756,8 @@ function build(opts) {
     for (let i = i0; i <= i1; i++) for (let j = j0; j <= j1; j++) { const l = grid.get(i + ',' + j); if (l) for (const o of l) if (!seen.has(o)) { seen.add(o); nearBuf.push(o); } }
     T.carCols(x, z, r, nearBuf); return nearBuf; }
   // limites de la ville
-  const BX0 = XS[0] - 22, BX1 = XS[XS.length - 1] + 22, BZ0 = ZS[0] - 22, BZ1 = ZS[ZS.length - 1] + 22;
+  const altitude = alpineLoop(group,low,shadows);
+  const BX0 = XS[0] - 22, BX1 = 800, BZ0 = ZS[0] - 22, BZ1 = ZS[ZS.length - 1] + 22;
 
   let time = 0, lastSig = '', cullT = 0, cullL = null, cullN = 0;
   const camFwd = new THREE.Vector3();
@@ -685,7 +768,7 @@ function build(opts) {
     if (sig) { lensList.forEach((L, i) => { const s = sigState(L.node, L.axis, time), on = (L.c === 0 && s === 'R') || (L.c === 1 && s === 'Y') || (L.c === 2 && s === 'G'); lensIM.setColorAt(i, LC[L.c][on ? 0 : 1]); }); lensIM.instanceColor.needsUpdate = true; }
     T.update(dt, time, cam, player);
     // soleil qui suit le joueur (ombres nettes autour de lui)
-    sun.target.position.set(Math.round(player.x / 4) * 4, 0, Math.round(player.z / 4) * 4); sun.position.copy(sun.target.position).addScaledVector(sunDir, 200); sun.target.updateMatrixWorld();
+    sun.target.position.set(Math.round(player.x / 4) * 4, altitude(player.x,player.z), Math.round(player.z / 4) * 4); sun.position.copy(sun.target.position).addScaledVector(sunDir, 200); sun.target.updateMatrixWorld();
     const k = inside ? 0.25 : 1; sun.intensity = lerp(sun.intensity, 1.65 * k, 1 - Math.exp(-3 * dt)); hemi.intensity = lerp(hemi.intensity, 0.62 * (0.4 + 0.6 * k), 1 - Math.exp(-3 * dt));
     sky.position.copy(cam.position); sky.scale.setScalar(Math.min(1, cam.far * 0.92 / 2800));
     // morceaux au-delà du brouillard : pas dessinés (le brouillard les cache de toute façon)
@@ -694,7 +777,7 @@ function build(opts) {
       for (const o of cullL) { const bs = o.geometry.boundingSphere; o.visible = Math.hypot(bs.center.x - px, bs.center.z - pz) - bs.radius < far; } }
   }
   const info = Object.assign(stats, { meshes: nMesh, cols: live.length, lanes: lanes.length, nodes: nodes.length, parked: parked.length, cars: T.cars.length });
-  return { group, update, near, cols: live, limits: { x0: BX0, x1: BX1, z0: BZ0, z1: BZ1 }, stats: info, traffic: T, sigState: (n, a) => sigState(n, a, time), nodes, lanes, fog: '#c3ccd6', sunDir };
+  return { group, altitude, update, near, cols: live, limits: { x0: BX0, x1: BX1, z0: BZ0, z1: BZ1 }, stats: info, traffic: T, sigState: (n, a) => sigState(n, a, time), nodes, lanes, fog: '#c3ccd6', sunDir };
 }
 
 // ---------- chemins (polylignes) ----------
@@ -713,16 +796,19 @@ function at(p, s, o) { // position et cap à l'abscisse s
 function chaikin(xs, zs, it) { for (let k = 0; k < it; k++) { const nx = [xs[0]], nz = [zs[0]]; for (let i = 0; i < xs.length - 1; i++) { nx.push(0.75 * xs[i] + 0.25 * xs[i + 1], 0.25 * xs[i] + 0.75 * xs[i + 1]); nz.push(0.75 * zs[i] + 0.25 * zs[i + 1], 0.25 * zs[i] + 0.75 * zs[i + 1]); } nx.push(xs[xs.length - 1]); nz.push(zs[zs.length - 1]); xs = nx; zs = nz; } return [xs, zs]; }
 
 // ---------- trafic PNJ ----------
-const CIVIL = ['mirage', 'e36', 'tengu', 'eg6', 'r106', 'hachi', 'sora', 'db8', 'kaze', 's14', 'rx8', 's2000', 'fc', 'hayate', 'boreal', 'vortex', 'nsx', 'cayman', 'corvette', 'taiga']; // modèles repeignables seulement (pas de livrées de course ; GT-R exclue)
 const PAINTS = ['#e9e9e6', '#e9e9e6', '#1a1b1e', '#1a1b1e', '#9ea3a8', '#9ea3a8', '#5d6167', '#24324d', '#7d1418', '#b8241c', '#2c4f3a', '#c9b48f', '#3d5f86', '#d9d2c3', '#6a1f3a', '#e0b030'];
 function traffic(o) {
   const { lanes, nodes, parked, q, low, shadows, group, R } = o;
   const NMOV = low ? 14 : q === 0 ? 22 : q === 1 ? 30 : 40;
   const DN = low ? 32 : q === 0 ? 48 : 75; // distance des vrais modèles (au-delà : silhouettes)
-  const G = window.__game, CARS = (G && G.CARS) || [];
-  const specOf = id => CARS.find(c => c.id === id);
-  const ids = CIVIL.filter(id => window.CarModels && CarModels.GLB[id] && specOf(id)).slice(0, low ? 8 : q === 0 ? 12 : 22);
-  const MOD = ids.map(id => ({ id, wb: (specOf(id) || {}).wb || 2.55, parts: null, ims: [], n: 0 }));
+
+  // Flotte locale, ind?pendante du catalogue jouable. Deux lots par carrosserie.
+  const MOD = [
+    {id:'citadine', length:3.86, roof:1.48, back:-1.55, front:1.08},
+    {id:'break', length:4.52, roof:1.54, back:-1.96, front:1.12},
+    {id:'fourgon', length:4.46, roof:2.08, back:-2.16, front:1.58},
+    {id:'berline', length:4.38, roof:1.42, back:-1.37, front:1.1}
+  ];
   // silhouette basse définition (couleurs par sommet, multipliées par la peinture)
   const proxy = (() => { const parts = [], col = (g, c) => { const n = g.attributes.position.count, a = new Float32Array(n * 3), cc = new THREE.Color(c); for (let i = 0; i < n; i++) { a[i * 3] = cc.r; a[i * 3 + 1] = cc.g; a[i * 3 + 2] = cc.b; } g.setAttribute('color', new THREE.BufferAttribute(a, 3)); return g; };
     parts.push(col(NI(new THREE.BoxGeometry(1.76, 0.62, 4.3)).translate(0, 0.55, 0), '#ffffff'));
@@ -736,19 +822,59 @@ function traffic(o) {
   proxyIM.setColorAt(0, new THREE.Color(1, 1, 1));
   const blobT = (() => { const c = document.createElement('canvas'); c.width = c.height = 64; const g = c.getContext('2d'), r = g.createRadialGradient(32, 32, 4, 32, 32, 32); r.addColorStop(0, 'rgba(0,0,0,.7)'); r.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = r; g.fillRect(0, 0, 64, 64); return new THREE.CanvasTexture(c); })();
   const blobIM = new THREE.InstancedMesh(new THREE.PlaneGeometry(2.4, 5.0).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ map: blobT, transparent: true, depthWrite: false, toneMapped: false }), total); blobIM.frustumCulled = false; blobIM.count = 0; blobIM.renderOrder = 2; group.add(blobIM);
-  const paintM = low ? new THREE.MeshLambertMaterial({ color: '#ffffff' }) : new THREE.MeshStandardMaterial({ color: '#ffffff', metalness: 0.45, roughness: 0.3, envMap: o.env, envMapIntensity: 1.2 });
-  const toLam = m => { if (!low || !m || m.isMeshLambertMaterial) return m; const r = new THREE.MeshLambertMaterial({ color: m.color ? m.color.clone() : 0xffffff, map: m.map || null, transparent: m.transparent, opacity: m.opacity, side: m.side, alphaTest: m.alphaTest, emissive: m.emissive ? m.emissive.clone() : 0x000000, emissiveMap: m.emissiveMap || null }); return r; };
-  function prep(md) { // modèle chargé → morceaux instanciables (chaque matériau à part)
-    const d = md.d, s = md.wb / Math.max(0.5, d.zF - d.zR), base = new THREE.Matrix4().compose(new THREE.Vector3(0, 0, -(d.zF + d.zR) / 2 * s), new THREE.Quaternion(), new THREE.Vector3(s, s, s));
-    const parts = [], paintable = !!(CarModels.GLB[md.id] || {}).p;
-    const take = (root) => root.traverse(m => { if (!m.isMesh) return; m.updateMatrixWorld(true); const local = new THREE.Matrix4().multiplyMatrices(base, m.matrixWorld);
-      const mats = Array.isArray(m.material) ? m.material : [m.material];
-      if (mats.length === 1) parts.push({ geo: m.geometry, mat: mats[0], local });
-      else for (const gr of m.geometry.groups) { const g = m.geometry.clone(); g.clearGroups(); g.setIndex(m.geometry.index ? Array.from(m.geometry.index.array.slice(gr.start, gr.start + gr.count)) : null); if (!m.geometry.index) g.setDrawRange(gr.start, gr.count); parts.push({ geo: g, mat: mats[gr.materialIndex], local }); } });
-    take(d.body); for (const w of d.ws) take(w.n);
-    for (const p of parts) { const paint = paintable && p.mat && p.mat.name === 'PAINT'; p.paint = paint; const mat = paint ? paintM : toLam(p.mat);
-      const im = new THREE.InstancedMesh(p.geo, mat, md.cap); im.frustumCulled = false; im.count = 0; im.castShadow = shadows && q > 1 && !(mat && mat.transparent); if (mat && mat.transparent) im.renderOrder = 2; if (paint) im.setColorAt(0, new THREE.Color(1, 1, 1)); group.add(im); p.im = im; }
-    md.parts = parts;
+
+  function prep(md) {
+    const body=[], trim=[], van=md.id==='fourgon', half=md.length/2;
+    const {back,front,roof}=md, mid=(back+front)/2;
+    function add(g,x,y,z,color) {
+      g=NI(g).translate(x,y,z);
+      if(color!==undefined) {
+        const c=new THREE.Color(color).convertSRGBToLinear(), a=new Float32Array(g.attributes.position.count*3);
+        for(let i=0;i<a.length;i+=3)c.toArray(a,i);
+        g.setAttribute('color',new THREE.BufferAttribute(a,3));
+      }
+      (color===undefined?body:trim).push(g);
+    }
+    const box=(w,h,d,x,y,z,c)=>add(new THREE.BoxGeometry(w,h,d),x,y,z,c);
+    function shell(y,h,w,d,z,nose,tail,taper,c) {
+      const g=new THREE.BoxGeometry(w,h,d), p=g.attributes.position;
+      for(let i=0;i<p.count;i++) if(p.getY(i)>0)
+        p.setXYZ(i,p.getX(i)*taper,p.getY(i),p.getZ(i)+(p.getZ(i)>0?-nose:tail));
+      g.computeVertexNormals(); add(g,0,y+h/2,z,c);
+    }
+    shell(.22,.69,1.79,md.length,0,.14,.08,.96);
+    shell(.89,roof-.93,1.68,front-back,mid,van?.41:.62,van?.04:md.id==='berline'?.56:.19,.88,0x354858);
+    const rearInset=van?.04:md.id==='berline'?.56:.19;
+    box(1.51,.075,front-back-(van?.41:.62)-rearInset,0,roof-.04,mid+(rearInset-(van?.41:.62))/2);
+    if(van)box(1.71,1.16,2.52,0,1.46,-.91);
+    for(const side of [-1,1]){
+      box(.09,roof-.9,.11,side*.797,(roof+.89)/2,van?.44:-.24,0x15191c);
+      box(.17,.11,.21,side*.93,1.01,front-.36,0x22252a);
+      box(.37,.14,.09,side*.61,.71,half-.093,0xfff4db);
+      box(.32,.17,.08,side*.65,.72,-half+.043,0xbf1720);
+      for(const end of [-1,1]){
+        const z=end*(half-.77);
+        add(new THREE.CylinderGeometry(.314,.314,.245,low?10:16).rotateZ(Math.PI/2),side*.81,.314,z,0x141619);
+        add(new THREE.CylinderGeometry(.19,.19,.02,10).rotateZ(Math.PI/2),side*.938,.314,z,0x98a0a5);
+      }
+    }
+    box(.94,.25,.07,0,.48,half-.032,0x171b21);
+    for(const s of [-1,1])box(.45,.115,.045,0,.5,s*(half-.006),0xe2e1d7);
+    md.parts=[body,trim].map((list,i)=>{
+      const geo=new THREE.BufferGeometry();
+      for(const key of Object.keys(list[0].attributes).filter(k=>k!=='uv')){
+        const arr=new Float32Array(list.reduce((n,g)=>n+g.attributes[key].array.length,0));
+        let offset=0;
+        for(const g of list){const a=g.attributes[key].array;arr.set(a,offset);offset+=a.length;}
+        geo.setAttribute(key,new THREE.BufferAttribute(arr,3));
+      }
+      const mat=i||low||q===0?new THREE.MeshLambertMaterial({vertexColors:!!i}):
+        new THREE.MeshStandardMaterial({metalness:.36,roughness:.29,envMap:o.env});
+      const im=new THREE.InstancedMesh(geo,mat,md.cap);
+      im.frustumCulled=false; im.count=0; im.castShadow=shadows&&q>1&&!i;
+      if(!i)im.setColorAt(0,new THREE.Color());
+      group.add(im); return {im,paint:!i};
+    });
   }
   // voitures
   const cars = [], all = [];
@@ -758,7 +884,7 @@ function traffic(o) {
   for (const p of parked) all.push({ id: nid++, parked: true, x: p.x, z: p.z, h: p.yaw, v: 0, m: pickModel(), col: paint() });
   for (let k = 0; k < NMOV; k++) { const c = { id: nid++, parked: false, x: 0, z: 0, h: 0, v: 0, m: pickModel(), col: paint(), drv: 0.85 + R() * 0.25, stuck: 0, obs: null }; cars.push(c); all.push(c); }
   for (const md of MOD) { md.cap = all.filter(c => c.m === MOD.indexOf(md)).length + 1; }
-  MOD.forEach(md => { CarModels.loadGLB(md.id, true).then(d => { if (!d) return; md.d = d; try { prep(md); } catch (e) { console.warn('trafic', md.id, e); } }); });
+  MOD.forEach(prep);
 
   // --- graphe : manœuvres aux carrefours ---
   const turnOf = (L, O) => { const dot = L.dx * O.dx + L.dz * O.dz, cr = L.dx * O.dz - L.dz * O.dx; return dot > 0.7 ? 'S' : dot < -0.7 ? 'U' : cr > 0 ? 'R' : 'L'; };
@@ -832,7 +958,7 @@ function traffic(o) {
     }
   }
   // rendu : vrais modèles près de la caméra, silhouettes plus loin
-  const m4 = new THREE.Matrix4(), mm = new THREE.Matrix4(), qq = new THREE.Quaternion(), pp = new THREE.Vector3(), one = new THREE.Vector3(1, 1, 1), fwd = new THREE.Vector3();
+  const m4 = new THREE.Matrix4(), qq = new THREE.Quaternion(), pp = new THREE.Vector3(), one = new THREE.Vector3(1, 1, 1), fwd = new THREE.Vector3();
   let acc = 0;
   function update(dt, t, cam, player) {
     acc += Math.min(dt, 0.1); while (acc >= 1 / 30) { step(1 / 30, t, player); acc -= 1 / 30; }
@@ -842,13 +968,13 @@ function traffic(o) {
     for (const c of all) { const dx = c.x - cx, dz = c.z - cz, d2 = dx * dx + dz * dz; if (d2 > far * far) continue; if (dx * fwd.x + dz * fwd.z < -12 && d2 > 400) continue;
       qq.setFromAxisAngle(UP, c.h); pp.set(c.x, 0.02, c.z); m4.compose(pp, qq, one);
       const md = c.m >= 0 ? MOD[c.m] : null;
-      if (md && md.parts && d2 < DN * DN) { for (const p of md.parts) { mm.multiplyMatrices(m4, p.local); p.im.setMatrixAt(md.n, mm); if (p.paint) p.im.setColorAt(md.n, c.col); } md.n++; if (nb < total) blobIM.setMatrixAt(nb++, m4); }
+      if (md && md.parts && d2 < DN * DN) { for (const p of md.parts) { p.im.setMatrixAt(md.n, m4); if (p.paint) p.im.setColorAt(md.n, c.col); } md.n++; if (nb < total) blobIM.setMatrixAt(nb++, m4); }
       else { proxyIM.setMatrixAt(np, m4); proxyIM.setColorAt(np, c.col); np++; if (d2 < 120 * 120 && nb < total) blobIM.setMatrixAt(nb++, m4); } }
     for (const md of MOD) if (md.parts) for (const p of md.parts) { p.im.count = md.n; p.im.instanceMatrix.needsUpdate = true; if (p.paint && p.im.instanceColor) p.im.instanceColor.needsUpdate = true; }
     proxyIM.count = np; proxyIM.instanceMatrix.needsUpdate = true; if (proxyIM.instanceColor) proxyIM.instanceColor.needsUpdate = true; blobIM.count = nb; blobIM.instanceMatrix.needsUpdate = true;
   }
   // boîtes de collision des voitures proches du joueur
-  function carCols(x, z, r, out) { for (const c of all) { if (Math.abs(c.x - x) > r + 3 || Math.abs(c.z - z) > r + 3) continue; c.col3 = c.col3 || { hx: 0.92, hz: 2.2, y0: 0, y1: 1.35, car: c }; const b = c.col3; b.x = c.x; b.z = c.z; b.rot = c.h; out.push(b); } }
+  function carCols(x, z, r, out) { for (const c of all) { if (Math.abs(c.x - x) > r + 3 || Math.abs(c.z - z) > r + 3) continue; c.col3 = c.col3 || { hx: 0.94, hz: MOD[c.m].length/2, y0: 0, y1: MOD[c.m].roof, car: c }; const b = c.col3; b.x = c.x; b.z = c.z; b.rot = c.h; out.push(b); } }
   return { cars, all, update, carCols, MOD, stats: () => ({ moving: cars.length, parked: all.length - cars.length, models: MOD.filter(m => m.parts).length, near: MOD.reduce((s, m) => s + m.n, 0), proxies: proxyIM.count }) };
 }
 

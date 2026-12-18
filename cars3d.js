@@ -106,7 +106,7 @@ function build(spec, color, P) {
   const root = new THREE.Group(), body = new THREE.Group(); root.add(body);
   const env = null;
   const paintMap = liveryTex(spec, color);
-  const paint = new THREE.MeshPhysicalMaterial({ map: paintMap, metalness: 0.45, roughness: 0.32, clearcoat: 1, clearcoatRoughness: 0.04, envMapIntensity: 1.1 });
+  const paint = new THREE.MeshPhysicalMaterial({ map: paintMap, metalness: 0.34, roughness: 0.265, clearcoat: 1, clearcoatRoughness: 0.105, envMapIntensity: 1.18 });
   const glass = new THREE.MeshPhysicalMaterial({ color: '#0b1016', metalness: 0.2, roughness: 0.04, transparent: true, opacity: 0.72, envMapIntensity: 1.6, clearcoat: 1 });
   const black = new THREE.MeshStandardMaterial({ color: '#0d0d0f', roughness: 0.55, metalness: 0.2 });
   const satin = new THREE.MeshStandardMaterial({ color: '#1c1d21', roughness: 0.4, metalness: 0.5 });
@@ -180,7 +180,7 @@ function build(spec, color, P) {
       (isPaint ? paintI : glassI).push(...Array.from(idx.slice(q, q + 6)));
     }
     cg.setIndex([...paintI, ...glassI]); cg.addGroup(0, paintI.length, 0); cg.addGroup(paintI.length, glassI.length, 1);
-    const paintPlain = new THREE.MeshPhysicalMaterial({ color, metalness: 0.45, roughness: 0.32, clearcoat: 1, clearcoatRoughness: 0.04 });
+    const paintPlain = new THREE.MeshPhysicalMaterial({ color, metalness: 0.34, roughness: 0.265, clearcoat: 1, clearcoatRoughness: 0.105 });
     const cm = new THREE.Mesh(cg, [spec.cat === 'touge' && spec.id === 'kitsune' ? satin : paintPlain, glass]); cm.castShadow = true; body.add(cm);
     // intérieur sombre visible à travers les vitres
     add(new THREE.BoxGeometry(W * 0.8, 0.25, (st.ws0 - st.rb) * 0.85), black, 0, belt - 0.05, zc((st.ws0 + st.rb) / 2), false).userData.oldWheel = 1; // caché en vue cockpit (c'était le « gros cube »)
@@ -367,7 +367,17 @@ function build(spec, color, P) {
 let _blob = null;
 function blobTex() {
   if (_blob) return _blob;
-  const c = document.createElement('canvas'); c.width = c.height = 64; const g = c.getContext('2d'); const gr = g.createRadialGradient(32, 32, 6, 32, 32, 31); gr.addColorStop(0, 'rgba(0,0,0,.7)'); gr.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = gr; g.fillRect(0, 0, 64, 64);
+  // Ombre de contact commune : plancher arrondi et appuis sous les pneus.
+  const c = document.createElement('canvas'); c.width = c.height = 128;
+  const g = c.getContext('2d'), pixels = g.createImageData(128,128);
+  for (let j=0;j<128;j++) for (let i=0;i<128;i++) {
+    const x=Math.abs((i-63.5)/64), z=Math.abs((j-63.5)/64);
+    const d=Math.pow((x/.96)**4+(z/.99)**4,.25);
+    const fade=Math.max(0,Math.min(1,(1-d)/.47));
+    const tire=Math.exp(-(((x-.61)/.14)**2+((z-.53)/.10)**2));
+    pixels.data[(j*128+i)*4+3]=Math.min(220,154*fade*fade*(3-2*fade)+83*tire);
+  }
+  g.putImageData(pixels,0,0);
   _blob = new THREE.CanvasTexture(c); return _blob;
 }
 
@@ -491,8 +501,8 @@ function attachGLB(root, spec, color, P, d) {
   let paintM = null;
   const fix = o => { if (!o.isMesh) return; const one = m => {
       if (m && m.name === 'PAINT' && GLB[spec.id].p) { // vernis façon peinture auto (comme les carrosseries procédurales)
-        if (!paintM) { const o2 = { color: paintCol, map: m.map, metalness: 0.45, roughness: 0.32, envMapIntensity: 1.1 };
-          paintM = P.mat === 1 || !THREE.MeshPhysicalMaterial ? new THREE.MeshStandardMaterial(o2) : new THREE.MeshPhysicalMaterial(Object.assign(o2, { clearcoat: 1, clearcoatRoughness: 0.05 }));
+        if (!paintM) { const o2 = { color: paintCol, map: m.map, metalness: 0.34, roughness: 0.265, envMapIntensity: 1.1 };
+          paintM = P.mat <= 1 || !THREE.MeshPhysicalMaterial ? new THREE.MeshStandardMaterial(o2) : new THREE.MeshPhysicalMaterial(Object.assign(o2, { clearcoat: 1, clearcoatRoughness: 0.105 }));
           paintM.name = 'PAINT'; }
         m = paintM; }
       return P.mat === 0 ? lambert(m) : m; };
