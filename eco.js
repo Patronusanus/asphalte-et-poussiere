@@ -186,17 +186,20 @@ async function buy(item) {
 // rang requis pour ACHETER dans une catégorie (data.js CLASSES[].r = niveau de rang : 0 Bitume … 6 Légende)
 function rankOk(car) { return tierOf(R.rp).k >= (clsOf(car).r || 0); }
 function clsLocked(cat, id) { const k = (CLASSES[cat] || []).find(x => x.id === id); if (!k || tierOf(R.rp).k >= k.r) return false; return !CARS.some(c => c.cat === cat && c.cls === id && owns('car_' + c.id)); }
-const R = { rp: ls.get('rp', 0), g: ls.get('rpg', 0), srv: null };
+const R = { rp: ls.get('rp', 0), g: ls.get('rpg', 0), st: ls.get('rps', 0), srv: null }; /*CLASSE-SERIE*/
+// RP : victoire = 50 (40 minimum), + bonus de série 10 par victoire d'affilée (max +50) → 5 victoires de suite ≥ 300 RP (1,5 rang)
+const RP_MAX = 120, RP_WIN_MIN = 40, STREAK_STEP = 10, STREAK_MAX = 50;
+const streakBonus = st => Math.min(STREAK_MAX, STREAK_STEP * Math.max(0, st - 1));
 async function loadRank() {
   if (!API) return;
-  try { const a = await API.token(); const r = await API.dbGet(`rk/${a.uid}`); if (r) { R.srv = r; R.rp = r.r; R.g = r.g; ls.set('rp', R.rp); ls.set('rpg', R.g); } refreshRank(); } catch (e) {}
+  try { const a = await API.token(); const r = await API.dbGet(`rk/${a.uid}`); if (r) { R.srv = r; R.rp = r.r; R.g = r.g; if (typeof r.s === 'number') R.st = r.s; ls.set('rp', R.rp); ls.set('rpg', R.g); ls.set('rps', R.st); } refreshRank(); } catch (e) {}
 }
-async function addRP(d) {
-  d = clamp(Math.round(d), -40, 40); const old = R.rp; R.rp = Math.max(0, R.rp + d); R.g++; ls.set('rp', R.rp); ls.set('rpg', R.g); refreshRank();
+async function addRP(d, st) {
+  d = clamp(Math.round(d), -RP_MAX, RP_MAX); const old = R.rp; R.rp = Math.max(0, R.rp + d); R.g++; if (st != null) R.st = st; ls.set('rp', R.rp); ls.set('rpg', R.g); ls.set('rps', R.st); refreshRank();
   if (!API) return R.rp - old;
   try { const a = await API.token();
     const e = R.srv ? R.srv.e : 0; const wait = e + 31000 - (Date.now() + W.skew); if (wait > 0) await new Promise(r => setTimeout(r, wait));
-    await API.dbPut(`rk/${a.uid}`, { r: R.rp, g: (R.srv ? R.srv.g : 0) + 1, n: API.nick(), e: { '.sv': 'timestamp' } });
+    await API.dbPut(`rk/${a.uid}`, { r: R.rp, g: (R.srv ? R.srv.g : 0) + 1, n: API.nick(), s: R.st | 0, e: { '.sv': 'timestamp' } });
     R.srv = await API.dbGet(`rk/${a.uid}`); } catch (e) { console.warn('[rang]', e.message || e); loadRank(); }
   return R.rp - old;
 }
@@ -254,7 +257,7 @@ function rankBadge(rp, size) { const t = tierOf(rp), s = size || 54;
   ${t.k === TIERS.length - 1 ? `<circle cx="20" cy="11" r="2.6" fill="${t.col}"/>` : ''}</svg>`; }
 function refreshRank() {
   const t = tierOf(R.rp), el = $('mRank'); if (!el) return;
-  el.innerHTML = `<div class="rkCard" style="--tc:${t.col}">${rankBadge(R.rp)}<b>${esc(t.name)}</b><small>${nf(R.rp)} RP · ${R.g} course${R.g > 1 ? 's' : ''} classée${R.g > 1 ? 's' : ''}${t.k < TIERS.length - 1 ? ' · ' + (TIER_W * (t.k + 1) - R.rp) + ' RP avant ' + TIERS[t.k + 1].n : ''}</small><span class="rkBar"><i style="width:${Math.round(t.p * 100)}%"></i></span></div>`;
+  el.innerHTML = `<div class="rkCard" style="--tc:${t.col}">${rankBadge(R.rp)}<b>${esc(t.name)}</b><small>${nf(R.rp)} RP · ${R.g} course${R.g > 1 ? 's' : ''} classée${R.g > 1 ? 's' : ''}${R.st > 1 ? ' · 🔥 série de ' + R.st + ' victoires' : ''}${t.k < TIERS.length - 1 ? ' · ' + (TIER_W * (t.k + 1) - R.rp) + ' RP avant ' + TIERS[t.k + 1].n : ''}</small><span class="rkBar"><i style="width:${Math.round(t.p * 100)}%"></i></span></div>`;
 }
 function modeOk(id) { return id !== 'libre' && (M.k === 'u' || RANKED_MODES.includes(id)); } /*LIBRE-MM*/
 function renderMulti() {
@@ -262,7 +265,7 @@ function renderMulti() {
   $('mRank').style.display = M.k === 'r' ? '' : 'none'; refreshRank();
   if (!modeOk(M.mode)) M.mode = 'course';
   $('mDesc').textContent = M.k === 'r'
-    ? 'Tu affrontes des pilotes de ton niveau, dans la catégorie de ta voiture. Gagner rapporte des points de rang (RP) et plus de speedcoins ; plus tu montes, plus les adversaires (et l’IA) sont féroces.'
+    ? 'Tu affrontes des pilotes de ton niveau, dans la catégorie de ta voiture. Gagner rapporte des points de rang (RP) et plus de speedcoins, avec un bonus de série à chaque victoire d’affilée (5 de suite = au moins un rang) ; plus tu montes, plus les adversaires (et l’IA) sont féroces.'
     : 'Sans enjeu de rang : partie rapide avec n’importe qui, ou salon privé avec tes potes.';
   $('mModes').innerHTML = MODES.filter(m => modeOk(m.id)).map(m => `<button data-m="${m.id}" style="--acc:${ACC[m.id] || '#e8322b'}" class="${m.id === M.mode ? 'sel' : ''}">${esc(m.name)}<small>${MAPS.filter(x => x.modes.includes(m.id)).length} cartes</small></button>`).join('');
   for (const b of $('mModes').children) b.onclick = () => { if (M.search) return; M.mode = b.dataset.m; ls.set('mmode', M.mode); pickMap(); renderMulti(); };
@@ -606,13 +609,15 @@ window.ECOH = {
     else if (mode.id === 'drift') { s = clamp(val / 50000, 0, 1); why = 'Session de drift'; }
     else { s = RS.best == null ? 0.5 : clamp((RS.best / val - 0.85) / 0.15, 0, 1) * 0.75; why = 'Arrivée'; }
     if (rec) { s = mode.id === 'drift' ? s + 0.3 : 1; why += ' + record perso'; }
-    let rpD = null;
+    let rpD = null, rpSt = null, rpB = 0;
     if (RS.ranked && n > 1) {
       const t = tierOf(R.rp); s += 0.15 + (pos === 1 ? t.k * 0.02 : 0); why += ' · classé';
       let opp = 0, no = 0; for (const c of ord) if (c !== p) { let r = R.rp; if (c.remote && N.peers) { const pp = N.peers.find(x => x.peer === c.netPeer); r = pp && pp.presence && pp.presence.p && +pp.presence.p.r || R.rp; } else if (RS.ai) r = R.rp; opp += r; no++; }
       opp = no ? opp / no : R.rp;
-      let d = 30 * (1 - 2 * (pos - 1) / (n - 1)) + clamp((opp - R.rp) / 20, -10, 10);
-      if (RS.ai) d *= 0.75; rpD = clamp(Math.round(d), -40, 40);
+      let d = (pos === 1 ? 50 : 30 * (1 - 2 * (pos - 1) / (n - 1))) + clamp((opp - R.rp) / 20, -10, 10);
+      if (RS.ai) d *= pos === 1 ? 0.9 : 0.75;
+      if (pos === 1) { rpSt = R.st + 1; rpB = streakBonus(rpSt); d = Math.max(RP_WIN_MIN, d) + rpB; s += Math.min(0.25, 0.05 * (rpSt - 1)); if (rpSt > 1) why += ' · série ×' + rpSt; } else rpSt = 0;
+      rpD = clamp(Math.round(d), -RP_MAX, RP_MAX);
     }
     let coins = clamp(GAIN_MIN + Math.round(clamp(s, 0, 1) * (EARN_MAX - GAIN_MIN) / 5) * 5, GAIN_MIN, EARN_MAX);
     if (mode.id === 'libre') { coins = Math.max(50, Math.round(coins / 2 / 5) * 5); why += ' · course libre (÷2)'; } /*LIBRE-ECO*/
@@ -621,8 +626,8 @@ window.ECOH = {
     box.innerHTML = `${sc(coins, 1)}<small>${esc(why)}</small><span class="spacer"></span><span id="ecoRP"></span>`;
     const eb = $('eBody'); eb.insertBefore(box, eb.firstChild);
     if (rpD != null) { const before = tierOf(R.rp).k;
-      addRP(rpD).then(dd => { const t = tierOf(R.rp), el = $('ecoRP'); if (!el) return;
-        el.innerHTML = `<span style="color:${t.col};font-weight:700">${dd >= 0 ? '+' : ''}${dd} RP · ${esc(t.name)}</span>${t.k > before ? ' · <b style="color:#ffcc33">PROMOTION !</b>' : t.k < before ? ' · rétrogradé' : ''}`; }); }
+      addRP(rpD, rpSt).then(dd => { const t = tierOf(R.rp), el = $('ecoRP'); if (!el) return;
+        el.innerHTML = `<span style="color:${t.col};font-weight:700">${dd >= 0 ? '+' : ''}${dd} RP · ${esc(t.name)}</span>${rpB ? ` · <b style="color:#ff8a3d">🔥 série de ${rpSt} : +${rpB} RP</b>` : ''}${t.k > before ? ' · <b style="color:#ffcc33">PROMOTION !</b>' : t.k < before ? ' · rétrogradé' : ''}`; }); }
   }
 };
 // en classé, après la course : retour à l'écran Multijoueur (pas de « Rejouer » qui relancerait la même course)
@@ -657,8 +662,8 @@ function rules() {
   const inv = { $uid: { '.read': 'auth != null && auth.uid === $uid', $item: { '.write': 'auth != null && auth.uid === $uid && newData.exists() && !data.exists()',
     '.validate': `newData.val() === true && newData.parent().parent().parent().child('wal').child($uid).child('k').val() === 'buy' && newData.parent().parent().parent().child('wal').child($uid).child('i').val() === $item${PX ? ' || ' + PX.inv : ''}` } } };
   const rk = { '.read': true, '.indexOn': ['r'], $uid: { '.write': 'auth != null && auth.uid === $uid && newData.exists()',
-    '.validate': `newData.hasChildren(['r','g','n','e']) && ${nd('e')} === now && ((!data.exists() && ${nd('g')} === 1 && ${nd('r')} <= 40) || (data.exists() && now >= ${od('e')} + 30000 && ${nd('g')} === ${od('g')} + 1 && ${nd('r')} - ${od('r')} <= 40 && ${od('r')} - ${nd('r')} <= 40))`,
-    r: { '.validate': 'newData.isNumber() && newData.val() >= 0 && newData.val() % 1 === 0' }, g: { '.validate': 'newData.isNumber()' }, e: { '.validate': 'newData.isNumber()' },
+    '.validate': `newData.hasChildren(['r','g','n','e']) && ${nd('e')} === now && ((!data.exists() && ${nd('g')} === 1 && ${nd('r')} <= 120) || (data.exists() && now >= ${od('e')} + 30000 && ${nd('g')} === ${od('g')} + 1 && ${nd('r')} - ${od('r')} <= 120 && ${od('r')} - ${nd('r')} <= 120))`,
+    r: { '.validate': 'newData.isNumber() && newData.val() >= 0 && newData.val() % 1 === 0' }, g: { '.validate': 'newData.isNumber()' }, e: { '.validate': 'newData.isNumber()' }, s: { '.validate': 'newData.isNumber() && newData.val() >= 0 && newData.val() % 1 === 0' },
     n: { '.validate': 'newData.isString() && newData.val().length >= 2 && newData.val().length <= 16' }, $other: { '.validate': false } } };
   const mm = { '.read': true, $q: { '.indexOn': ['t'], $uid: { '.write': 'auth != null && auth.uid === $uid',
     '.validate': `$q.matches(/^[ru]_(${MODES.map(m => m.id).join('|')})(_[a-z0-9]{1,8})?$/) && newData.hasChildren(['c','r','n','t']) && ${nd('t')} === now`,
