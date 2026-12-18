@@ -118,7 +118,8 @@ function canvasTex(w, h, draw, rep) { const c = document.createElement('canvas')
   const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 4; t.encoding = THREE.sRGBEncoding; if (rep) t.repeat.set(rep[0], rep[1]); return t; }
 function speckle(g, w, h, base, n, amp, r) { g.fillStyle = base; g.fillRect(0, 0, w, h); for (let i = 0; i < n; i++) { const v = (Math.random() - 0.5) * amp; g.fillStyle = v > 0 ? `rgba(255,255,255,${v})` : `rgba(0,0,0,${-v})`; g.fillRect(Math.random() * w, Math.random() * h, r, r); } }
 function roadTex(kind, lines) {
-  return canvasTex(256, 512, (g, w, h) => {
+  const scale=GX.mat>0 && (kind==="asphalt"||kind==="concrete")?2:1;
+  return canvasTex(256*scale,512*scale,(g,w,h)=>{
     if (kind === 'dirt' || kind === 'sand') {
       const base = kind === 'dirt' ? '#7a5e3f' : '#c47a45';
       speckle(g, w, h, base, 9000, 0.35, 2);
@@ -126,10 +127,32 @@ function roadTex(kind, lines) {
       for (const u of [0.28, 0.72]) for (let y = 0; y < h; y += 2) g.fillRect(u * w - 14 + Math.sin(y * 0.05) * 3, y, 28, 2);
       g.globalAlpha = 1;
     } else {
-      speckle(g, w, h, kind === 'concrete' ? '#7c7f84' : '#3a3c41', 12000, 0.22, 2);
-      if (kind === 'concrete') { g.fillStyle = 'rgba(0,0,0,.25)'; g.fillRect(0, 0, w, 2); g.fillRect(w / 2 - 1, 0, 2, h); }
-      g.fillStyle = '#e9e9e4'; g.fillRect(6, 0, 7, h); g.fillRect(w - 13, 0, 7, h);
-      if (lines) { g.fillStyle = '#f0d24a'; for (let y = 0; y < h; y += 128) g.fillRect(w / 2 - 3, y, 6, 70); }
+      const random=rng(507), asphalt=kind==='asphalt';
+      speckle(g,w,h,asphalt?'#48494b':'#868789',w*h*.17,.26,1.35);
+      // Grain, bandes de roulement et fissures de reprise.
+      for(const u of [.15,.37,.63,.85]){
+        const band=g.createLinearGradient(w*(u-.075),0,w*(u+.075),0);
+        band.addColorStop(0,'rgba(20,19,17,0)');
+        band.addColorStop(.5,'rgba(20,19,17,.19)');
+        band.addColorStop(1,'rgba(20,19,17,0)');
+        g.fillStyle=band;g.fillRect(w*(u-.075),0,.15*w,h);
+      }
+      for(let j=0;j<90;j++){
+        g.fillStyle=j%3?'rgba(26,24,22,.074)':'rgba(218,215,198,.065)';
+        g.fillRect(random()*w,random()*h,.5+random()*2,random()*h*.18);
+      }
+      for(let k=0;k<6;k++){
+        let x=random()*w,y=random()*h;
+        g.beginPath();g.moveTo(x,y);
+        for(let i=0;i<14;i++){x+=(random()-.42)*8;y+=random()*6;g.lineTo(x,y);}
+        g.strokeStyle='rgba(20,21,23,.46)';g.lineWidth=.85;g.stroke();
+      }
+      if(!asphalt){g.fillStyle='rgba(0,0,0,.25)';g.fillRect(0,0,w,2);g.fillRect(w/2-1,0,2,h);}
+      g.fillStyle='#deddd2';g.fillRect(w*.024,0,w*.016,h);g.fillRect(w*.96,0,w*.016,h);
+      if(lines){g.fillStyle='#e7c764';for(let y=0;y<h;y+=h/4)g.fillRect(w*.493,y,w*.014,h*.133);}
+      g.fillStyle='rgba(44,40,36,.37)';
+      for(let i=0;i<900;i++)g.fillRect(([.024,.493,.96][i%3]+random()*.016)*w,random()*h,random()*2,random()*4);
+
     }
   });
 }
@@ -399,7 +422,35 @@ function buildWorld(map, T) {
   const roadKind = map.surface === 'asphalt' ? 'asphalt' : map.surface;
   const rt = roadTex(roadKind, sc === 'mountain' || sc === 'city');
   const pOff = (m, u) => { m.polygonOffset = true; m.polygonOffsetFactor = -1; m.polygonOffsetUnits = u; return m; };
-  ribbon(w2, -w2, 0, 0, pOff(stdMat({ map: rt, roughness: roadKind === 'asphalt' ? 0.82 : 1 }), -4), 1, 20).userData.dk = 'road'; /*DECOR-METEO*/
+  ribbon(w2, -w2, 0, 0, pOff(stdMat({ map: rt, bumpMap: GX.mat>1 && roadKind==='asphalt'?rt:null, bumpScale:.024, roughness: roadKind === 'asphalt' ? 0.82 : 1 }), -4), 1, 20).userData.dk = 'road'; /*DECOR-METEO*/
+  // Dépôt de gomme à la corde et au freinage, sans modifier la surface physique.
+  if (GX.mat>0 && (roadKind==='asphalt'||roadKind==='concrete')) {
+    const rubber=canvasTex(128,64,(ctx,w,h)=>{
+      for(const center of [.2,.8]){
+        const x=center*w,grad=ctx.createLinearGradient(x-20,0,x+20,0);
+        grad.addColorStop(0,'rgba(0,0,0,0)');
+        grad.addColorStop(.5,'rgba(0,0,0,.24)');
+        grad.addColorStop(1,'rgba(0,0,0,0)');
+        ctx.fillStyle=grad;ctx.fillRect(x-20,0,40,h);
+      }
+    });
+    const tireLine=ribbon(1.34,-1.34,0,0,pOff(new THREE.MeshBasicMaterial({
+      map:rubber,transparent:true,depthWrite:false
+    }),-6),1,12);
+    const p=tireLine.geometry.attributes.position;
+    for(let i=0;i<=segs;i++){
+      const k=T.idx(i);
+      const bend=(T.K[T.idx(k-6)]+2*T.K[k]+T.K[T.idx(k+6)])/4;
+      const braking=Math.abs(T.K[T.idx(k+12)]);
+      const center=-Math.tanh(53*bend)*(w2-1.65);
+      const width=1.34*sstep(.003,.018,Math.abs(bend)+braking*.44);
+      for(let j=0;j<2;j++){
+        const l=center+(j?-width:width);
+        p.setXYZ(i*2+j,T.X[k]-T.TZ[k]*l,T.Y[k],T.Z[k]+T.TX[k]*l);
+      }
+    }
+    tireLine.receiveShadow=false;
+  }
   const runCol = { circuit: '#4f7d32', city: '#6b6d72', industrial: '#6f7176', mountain: '#6a6254', forest: '#5a4a32', desert: '#b06a3a' }[sc];
   if (map.runoff > 0.2) { const rm = pOff(stdMat({ color: runCol }), -3); ribbon(-w2, -T.edge, -0.03, -0.05, rm, 1, 10); ribbon(T.edge, w2, -0.05, -0.03, rm, 1, 10); }
   // bords de dalle
@@ -462,6 +513,31 @@ function buildWorld(map, T) {
   }
   const ctrX = (mnx + mxx) / 2, ctrZ = (mnz + mxz) / 2, halfD = Math.hypot(mxx - mnx, mxz - mnz) / 2;
   function farClear(x, z, r) { const r2 = r * r; for (let i = 0; i < n; i += 3) if ((x - T.X[i]) ** 2 + (z - T.Z[i]) ** 2 < r2) return false; return true; }
+  // Structures proches de la chaussée, réunies en un seul lot de volumes.
+  function streetFronts(items,pits=false){
+    const details=[];
+    for(const [x,y,z,yaw,w,h,d] of items){
+      const cs=Math.cos(yaw),sn=Math.sin(yaw);
+      const put=(u,v,t,a,b,c,color)=>details.push([x+cs*u+sn*t,y+v,z-sn*u+cs*t,yaw,a,b,c,color]);
+      const trim=pits?'#87909a':'#414858',stone=pits?'#d3d5d9':'#737685';
+      put(0,h+.14,0,w+.55,.29,d+.55,trim);
+      put(-w*.17,h+1.06,0,w*.31,1.9,d*.44,stone);
+      if(GX.mat>0)put(w*.29,h+.64,-d*.22,2.4,1.1,2.9,trim);
+      for(const s of [-1,1]){
+        const face=s*(d*.5+.14), count=pits?12:Math.max(3,Math.round(w/5));
+        put(0,pits?5.7:4.15,face,w+.4,.28,1.8,trim);
+        for(let k=0;k<=count;k++){
+          put(w*(k/count-.5),pits?3.4:2.41,face,.27,pits?6.8:4.82,.48,stone);
+        }
+        if(!pits&&GX.mat>0){
+          for(let floor=6;floor<h;floor+=GX.mat>1?6:12)
+            put(0,floor,face,w,.24,.46,trim);
+          for(const side of [-1,1])put(side*(w*.5-.24),h*.5,face,.47,h,.43,stone);
+        }
+      }
+    }
+    inst(new THREE.BoxGeometry(),stdMat({roughness:.63,metalness:.16}),details,true);
+  }
   function scatterFar(geo, mat, count, sMin, sMax, opts) { // CARTES-VEG : silhouettes lointaines (montagnes, buttes) loin de toute la piste
     const items = [], rad = opts.rad || 1.15, r0 = Math.max(opts.far[0], halfD * 0.75), r1 = r0 + (opts.far[1] - opts.far[0]);
     for (let tries = 0; items.length < count && tries < count * 40; tries++) {
@@ -577,12 +653,15 @@ function buildWorld(map, T) {
   }
   if (sc === 'circuit') {
     // stands des stands : bâtiment, garages, muret
+    const pitFronts=[];
     const i0 = T.startI, so = -1;
     if (!TEX.pits) TEX.pits = canvasTex(512, 64, g => { g.fillStyle = '#d9dbe0'; g.fillRect(0, 0, 512, 64); for (let k = 0; k < 12; k++) { g.fillStyle = '#2a2d33'; g.fillRect(6 + k * 42, 14, 34, 50); g.fillStyle = '#3a3e46'; for (let y = 18; y < 64; y += 6) g.fillRect(8 + k * 42, y, 30, 2); } g.fillStyle = '#e8322b'; g.fillRect(0, 0, 512, 8); });
     for (let k = -2; k <= 2; k++) { const i = T.idx(i0 + k * 18), [x, z] = lat(i, so * (WD + 14)), y = T.terrainH(x, z);
       const b = new THREE.Mesh(new THREE.BoxGeometry(36, 7, 14), [stdMat({ color: '#cfd2d8' }), stdMat({ color: '#cfd2d8' }), stdMat({ color: '#8e939b' }), stdMat({ color: '#cfd2d8' }), stdMat({ map: TEX.pits }), stdMat({ map: TEX.pits })]);
       b.position.set(x, y + 3.5, z); b.rotation.y = alongYaw(i) + Math.PI / 2; b.castShadow = q > 0; grp.add(b);
+      pitFronts.push([x,y,z,b.rotation.y,36,7,14]);
       const roof = new THREE.Mesh(new THREE.BoxGeometry(38, 0.5, 18), stdMat({ color: '#2a2d33' })); roof.position.set(x, y + 7.2, z); roof.rotation.y = b.rotation.y; grp.add(roof); }
+    streetFronts(pitFronts,true);
     // panneaux publicitaires (marques inventées)
     const brands = [['TURBOLUX', '#e8322b', '#fff'], ['KAIJU TYRES', '#111', '#ffcc33'], ['VELOCE OIL', '#1d4fb8', '#fff'], ['NITRO-K', '#ffcc33', '#111'], ['APEX GEAR', '#1f8a70', '#fff'], ['ROTORA', '#f2f2f2', '#e8322b']];
     const bm = brands.map(([t, bg, fg]) => { const tex = canvasTex(256, 64, g => { g.fillStyle = bg; g.fillRect(0, 0, 256, 64); g.fillStyle = fg; g.font = 'italic 900 34px sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(t, 128, 34); }); return stdMat({ map: tex, emissive: '#333', emissiveMap: tex }); });
@@ -613,6 +692,7 @@ function buildWorld(map, T) {
       if (R() < 0.55) { const [nx, nz] = lat(i, sd * (WD + 3.9)); neons.push([nx, y + 5 + R() * 6, nz, alongYaw(i) + Math.PI / 2, 5 + R() * 5, 1 + R() * 1.2, 0.15, neonCols[Math.floor(R() * neonCols.length)]]); } }
     for (const it of items) T.addSolid(it[0], it[2], Math.min(it[4], it[6]) * 0.5);
     grp.add(new THREE.Mesh(facadeGeo(items), bmat2));
+    streetFronts(items);
     inst(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshBasicMaterial({ color: '#ffffff' }), neons);
     // trottoirs et plots
     const cones = []; for (const i0 of sharp) { const so = sideOut(i0); for (let dk = -5; dk <= 5; dk += 2) { const i = T.idx(i0 + dk), [x, z] = lat(i, so * (WD - 0.5)); cones.push([x, T.Y[i] + 0.35, z, 0, 1]); } }

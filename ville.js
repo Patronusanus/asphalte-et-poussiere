@@ -132,7 +132,19 @@ function roadTex(main, S, R) {
   const hw = hwOf(main), Wm = hw * 2;
   return ctex(S, S, (g, W, H) => { const mx = W / Wm, my = H / 12, X = m => (m + hw) * mx;
     g.fillStyle = '#3b3c3e'; g.fillRect(0, 0, W, H); stains(g, W, H, 12, R); grain(g, W, H, W * 60, 0.12, 1.3, R);
-    g.fillStyle = 'rgba(255,255,255,.035)'; for (const sd of [-1, 1]) for (let k = 0; k < (main ? 2 : 1); k++) { const c = sd * (k + 0.5) * LW; g.fillRect(X(c - 1.1), 0, 0.5 * mx, H); g.fillRect(X(c + 0.6), 0, 0.5 * mx, H); }
+    for (const sd of [-1,1]) {
+      for (let k=0;k<(main?2:1);k++) for (const tire of [-.79,.79]){
+        const x=X(sd*(k+.5)*LW+tire),r=mx*.54;
+        const wear=g.createLinearGradient(x-r,0,x+r,0);
+        wear.addColorStop(0,'rgba(22,21,19,0)');
+        wear.addColorStop(.5,'rgba(22,21,19,.19)');
+        wear.addColorStop(1,'rgba(22,21,19,0)');
+        g.fillStyle=wear;g.fillRect(x-r,0,r*2,H);
+      }
+      const curb=g.createLinearGradient(X(sd*hw),0,X(sd*(hw-.78)),0);
+      curb.addColorStop(0,'rgba(13,15,17,.6)');curb.addColorStop(1,'rgba(13,15,17,0)');
+      g.fillStyle=curb;g.fillRect(X(sd*hw),0,-sd*mx*.78,H);
+    }
     for (const sd of [-1, 1]) { const x0 = sd < 0 ? -hw : hw - PK; g.fillStyle = 'rgba(0,0,0,.12)'; g.fillRect(X(x0), 0, PK * mx, H); g.fillStyle = 'rgba(0,0,0,.25)'; g.fillRect(X(sd < 0 ? -hw : hw - 0.35), 0, 0.35 * mx, H); }
     const line = (x, w, dash) => { g.fillStyle = 'rgba(236,236,230,.88)'; if (!dash) g.fillRect(X(x - w / 2), 0, w * mx, H); else for (let y = 0; y < 12; y += 12 / dash.n) g.fillRect(X(x - w / 2), (y + dash.o) * my, w * mx, dash.l * my); };
     line(-(hw - PK), 0.15); line(hw - PK, 0.15);
@@ -225,7 +237,7 @@ const NI = g => { const r = g.index ? g.toNonIndexed() : g; if (!r.attributes.no
 const LM = (x, y, z, rx, ry, rz, sx, sy, sz) => new THREE.Matrix4().compose(new THREE.Vector3(x, y, z), new THREE.Quaternion().setFromEuler(new THREE.Euler(rx || 0, ry || 0, rz || 0)), new THREE.Vector3(sx || 1, sy || sx || 1, sz || sx || 1));
 
 // ---------- construction ----------
-// Route des deux cols. Le sol et les pas utilisent les m?mes triangles.
+// Route des deux cols. Le sol et les pas utilisent les mêmes triangles.
 function alpineLoop(group, low, shadows) {
   const rand=rng(4139), x0=216, z0=-315, size=640, n=low?80:128, step=size/n;
   const smooth=t=>{t=clamp(t,0,1);return t*t*(3-2*t);};
@@ -456,6 +468,49 @@ function build(opts) {
     const w = x1 - x0, d = z1 - z0;
     if (w > 8 && d > 8) { for (let k = 0; k < 1 + (R() * 3 | 0); k++) { const bx = x0 + 2 + R() * (w - 5), bz = z0 + 2 + R() * (d - 5); A.box(bx, bx + 1.6, h, h + 1.2, bz, bz + 1.1, { px: M.steel, nx: M.steel, pz: M.steel, nz: M.steel, top: M.steel }, 2, 2); }
       if (R() < 0.35) { const bx = x0 + 2 + R() * (w - 6), bz = z0 + 2 + R() * (d - 6); A.box(bx, bx + 3, h, h + 2.6, bz, bz + 3, { px: M.conc, nx: M.conc, pz: M.conc, nz: M.conc, top: M.roof }, 4, 4); } }
+    // Repère local le long de la rue. Les modules sont fusionnés par quartier.
+    const alongX=face==='nz'||face==='pz', span=alongX?w:d;
+    const out=face==='pz'||face==='px'?1:-1;
+    const edge=alongX?(out>0?z1:z0):(out>0?x1:x0);
+    function detail(u,y,offset,width,height,depth,material){
+      const center=(alongX?x0:z0)+u, v=edge+offset*out;
+      const cx=alongX?center:v, cz=alongX?v:center;
+      const dx=(alongX?width:depth)/2,dz=(alongX?depth:width)/2;
+      A.box(cx-dx,cx+dx,y,y+height,cz-dz,cz+dz,
+        {top:material,px:material,nx:material,pz:material,nz:material},2,2);
+      if(y>2.3)A.quad(M.metal,cx,cz,[cx-dx,y,cz-dz],[cx+dx,y,cz-dz],
+        [cx+dx,y,cz+dz],[cx-dx,y,cz+dz],[0,0],[1,0],[1,1],[0,1]);
+    }
+    const modern=style==='moderne', bays=Math.max(1,Math.floor(span/6));
+    const topMat=modern?M.steel:M.curb;
+    detail(span/2,h-.28,.14,span+.25,.32,.38,topMat);
+    detail(span/2,shop?4.18:3.14,.19,span,.16,.46,topMat);
+    if(!shop){
+      detail(span/2,.12,.065,2.1,2.58,.15,M.metal);
+      detail(span/2,2.72,.59,3.2,.15,1.26,topMat);
+      detail(span/2,.17,.155,.055,2.38,.043,M.steel);
+      for(const s of [-1,1])detail(span/2+s*1.14,.12,.115,.22,2.6,.33,topMat);
+    }
+    if(modern && h>4.5){
+      for(let j=0;j<=bays;j++)detail(.14+(span-.28)*j/bays,4.35,.124,.23,h-4.35,.32,M.steel);
+      if(!low)for(let y=6.4;y<h-.5;y+=6.4)detail(span/2,y,.21,span,.16,.51,M.metal);
+    }else{
+      const phase=Math.floor(Math.abs(x0+z1))%3;
+      for(let floor=2;floor*3.2+1.3<h;floor+=low?3:1){
+        const y=floor*3.2;
+        for(let j=0;j<bays;j++){
+          if((phase+j)%3===2)continue;
+          const u=(j+.5)*span/bays, width=Math.min(4.4,span/bays-.4);
+          detail(u,y,.54,width,.16,1.12,M.curb);
+          detail(u,y+.17,1.045,width,.87,.075,low?M.metal:M.glass);
+          detail(u,y+1.04,1.045,width,.065,.09,M.metal);
+          if(!low)for(const s of [-1,1]){
+            detail(u+s*(width/2-.05),y+.16,.54,.092,.92,1.06,topMat);
+            detail(u+s*width*.21,y+.16,1.05,.045,.88,.056,M.metal);
+          }
+        }
+      }
+    }
     B(x0, x1, z0, z1, 0, h + ph);
     // rez-de-chaussée commerçant
     if (shop) { const along = face === 'nz' || face === 'pz', len = along ? w : d, n = Math.max(1, Math.round(len / 9)), cw = len / n;
@@ -698,7 +753,7 @@ function build(opts) {
     for (let j = 0; j <= segR; j++) { const t = j / segR, r = lerp(r0, r1, t * t); for (let i = 0; i <= segA; i++) { const a = i / segA * TAU, x = Math.cos(a) * r, z = Math.sin(a) * r;
       const ridge = Math.sin(t * Math.PI) ** 0.8, h = Math.max(0, (90 + 330 * (0.5 + 0.5 * nz(x, z))) * ridge * (0.75 + 0.25 * Math.sin(a * 3 + 1)) - (t < 0.12 ? (0.12 - t) * 1500 : 0));
       pos.push(x, h, z); const sn = h > 300 + 40 * nz(z, x) ? 1 : 0; c.set(sn ? '#f1f1f4' : h > 190 ? '#6f6a64' : '#3f5230'); if (!sn && h > 110 && h <= 190) c.lerp(new THREE.Color('#6f6a64'), (h - 110) / 80); c.lerp(hz, clamp(0.5 + t * 0.35, 0, 0.88)); col.push(c.r, c.g, c.b); } }
-    for (let j = 0; j < segR; j++) for (let i = 0; i < segA; i++) { const a = j * (segA + 1) + i, b = a + segA + 1; idx.push(a, b, a + 1, b, b + 1, a + 1); }
+    for (let j = 0; j < segR; j++) for (let i = 0; i < segA; i++) { const a = j * (segA + 1) + i, b = a + segA + 1; idx.push(a, a + 1, b, b, a + 1, b + 1); }
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); g.setIndex(idx); g.computeVertexNormals();
     const m = new THREE.Mesh(g, new THREE.MeshLambertMaterial({ vertexColors: true, fog: false })); m.position.set(0, -2, 0); return m; })();
   group.add(mount);
@@ -802,7 +857,7 @@ function traffic(o) {
   const NMOV = low ? 14 : q === 0 ? 22 : q === 1 ? 30 : 40;
   const DN = low ? 32 : q === 0 ? 48 : 75; // distance des vrais modèles (au-delà : silhouettes)
 
-  // Flotte locale, ind?pendante du catalogue jouable. Deux lots par carrosserie.
+  // Flotte locale, indépendante du catalogue jouable. Trois lots par carrosserie.
   const MOD = [
     {id:'citadine', length:3.86, roof:1.48, back:-1.55, front:1.08},
     {id:'break', length:4.52, roof:1.54, back:-1.96, front:1.12},
@@ -811,21 +866,33 @@ function traffic(o) {
   ];
   // silhouette basse définition (couleurs par sommet, multipliées par la peinture)
   const proxy = (() => { const parts = [], col = (g, c) => { const n = g.attributes.position.count, a = new Float32Array(n * 3), cc = new THREE.Color(c); for (let i = 0; i < n; i++) { a[i * 3] = cc.r; a[i * 3 + 1] = cc.g; a[i * 3 + 2] = cc.b; } g.setAttribute('color', new THREE.BufferAttribute(a, 3)); return g; };
-    parts.push(col(NI(new THREE.BoxGeometry(1.76, 0.62, 4.3)).translate(0, 0.55, 0), '#ffffff'));
-    parts.push(col(NI(new THREE.BoxGeometry(1.5, 0.48, 2.1)).translate(0, 1.08, -0.15), '#2a3038'));
+    const shell=new THREE.BoxGeometry(1.76,.68,4.23,1,1,3), cabin=new THREE.BoxGeometry(1.63,.53,2.77);
+    for(const shape of [shell,cabin]){
+      const p=shape.attributes.position;
+      for(let i=0;i<p.count;i++){
+        const top=p.getY(i)>0, end=Math.abs(p.getZ(i))>2;
+        if(shape===shell && end)p.setXYZ(i,p.getX(i)*.88,p.getY(i)-(top?.115:0),p.getZ(i));
+        if(shape===cabin && top)p.setXYZ(i,p.getX(i)*.86,p.getY(i),p.getZ(i)*.68-.14);
+      }
+      shape.computeVertexNormals();
+    }
+    parts.push(col(NI(shell).translate(0,.55,0),'#ffffff'));
+    parts.push(col(NI(cabin).translate(0,1.14,-.15),'#293440'));
+    parts.push(col(NI(new THREE.BoxGeometry(1.41,.054,1.89)).translate(0,1.41,-.29),'#ffffff'));
     for (const x of [-0.82, 0.82]) for (const z of [-1.35, 1.35]) parts.push(col(NI(new THREE.CylinderGeometry(0.31, 0.31, 0.22, 10)).rotateZ(Math.PI / 2).translate(x, 0.31, z), '#0b0b0c'));
     const n = parts.reduce((s, g) => s + g.attributes.position.count, 0), P = new Float32Array(n * 3), N = new Float32Array(n * 3), C = new Float32Array(n * 3); let k = 0;
     for (const g of parts) { P.set(g.attributes.position.array, k * 3); N.set(g.attributes.normal.array, k * 3); C.set(g.attributes.color.array, k * 3); k += g.attributes.position.count; }
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(P, 3)); g.setAttribute('normal', new THREE.BufferAttribute(N, 3)); g.setAttribute('color', new THREE.BufferAttribute(C, 3)); return g; })();
   const total = NMOV + parked.length;
-  const proxyIM = new THREE.InstancedMesh(proxy, new THREE.MeshLambertMaterial({ vertexColors: true }), total); proxyIM.frustumCulled = false; proxyIM.count = 0; group.add(proxyIM);
+  const proxyIM = new THREE.InstancedMesh(proxy, new THREE.MeshLambertMaterial({ vertexColors: true }), total); proxyIM.frustumCulled = false; group.add(proxyIM);
   proxyIM.setColorAt(0, new THREE.Color(1, 1, 1));
+  proxyIM.count = 0;
   const blobT = (() => { const c = document.createElement('canvas'); c.width = c.height = 64; const g = c.getContext('2d'), r = g.createRadialGradient(32, 32, 4, 32, 32, 32); r.addColorStop(0, 'rgba(0,0,0,.7)'); r.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = r; g.fillRect(0, 0, 64, 64); return new THREE.CanvasTexture(c); })();
   const blobIM = new THREE.InstancedMesh(new THREE.PlaneGeometry(2.4, 5.0).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ map: blobT, transparent: true, depthWrite: false, toneMapped: false }), total); blobIM.frustumCulled = false; blobIM.count = 0; blobIM.renderOrder = 2; group.add(blobIM);
 
   function prep(md) {
     const body=[], trim=[], van=md.id==='fourgon', half=md.length/2;
-    const {back,front,roof}=md, mid=(back+front)/2;
+    const {back,front,roof}=md;
     function add(g,x,y,z,color) {
       g=NI(g).translate(x,y,z);
       if(color!==undefined) {
@@ -836,31 +903,101 @@ function traffic(o) {
       (color===undefined?body:trim).push(g);
     }
     const box=(w,h,d,x,y,z,c)=>add(new THREE.BoxGeometry(w,h,d),x,y,z,c);
-    function shell(y,h,w,d,z,nose,tail,taper,c) {
-      const g=new THREE.BoxGeometry(w,h,d), p=g.attributes.position;
-      for(let i=0;i<p.count;i++) if(p.getY(i)>0)
-        p.setXYZ(i,p.getX(i)*taper,p.getY(i),p.getZ(i)+(p.getZ(i)>0?-nose:tail));
-      g.computeVertexNormals(); add(g,0,y+h/2,z,c);
+    // Sections transversales jointes par des bandes, du coffre vers le capot.
+    const windows=[], sedan=md.id==='berline', estate=md.id==='break';
+    const axle=half-(van?.76:estate?.89:.78), dark=0x171b20;
+    function loft(rows,target) {
+      const xyz=[], indices=[], n=rows[0].length;
+      rows.forEach((row,j)=>{
+        for(let i=0;i<n;i++){
+          xyz.push(...row[i]);
+          const a=j*n+i,b=j*n+(i+1)%n;
+          if(j)indices.push(a-n,b-n,b,a-n,b,a);
+        }
+      });
+      const base=(rows.length-1)*n;
+      for(let i=1;i<n-1;i++)indices.push(0,i+1,i,base,base+i,base+i+1);
+      const geo=new THREE.BufferGeometry();
+      geo.setAttribute('position',new THREE.Float32BufferAttribute(xyz,3));
+      geo.setIndex(indices);geo.computeVertexNormals();target.push(NI(geo));
     }
-    shell(.22,.69,1.79,md.length,0,.14,.08,.96);
-    shell(.89,roof-.93,1.68,front-back,mid,van?.41:.62,van?.04:md.id==='berline'?.56:.19,.88,0x354858);
-    const rearInset=van?.04:md.id==='berline'?.56:.19;
-    box(1.51,.075,front-back-(van?.41:.62)-rearInset,0,roof-.04,mid+(rearInset-(van?.41:.62))/2);
-    if(van)box(1.71,1.16,2.52,0,1.46,-.91);
-    for(const side of [-1,1]){
-      box(.09,roof-.9,.11,side*.797,(roof+.89)/2,van?.44:-.24,0x15191c);
-      box(.17,.11,.21,side*.93,1.01,front-.36,0x22252a);
-      box(.37,.14,.09,side*.61,.71,half-.093,0xfff4db);
-      box(.32,.17,.08,side*.65,.72,-half+.043,0xbf1720);
+    const stations=[-half,-half+.08,-half+.26,0,half-.32,half-.085,half];
+    for(const s of [-1,1]){
+      stations.push(s*axle-.368,s*axle+.368);
+      const steps=low?8:14;
+      for(let j=0;j<=steps;j++)stations.push(s*axle+.356*Math.cos(Math.PI*j/steps));
+    }
+    loft(stations.sort((a,b)=>a-b).map(z=>{
+      const end=Math.max(0,1-(half-Math.abs(z))/.36), dist=Math.abs(Math.abs(z)-axle);
+      const sill=dist<=.357?.313+Math.sqrt(Math.max(0,.356**2-dist**2)):.175+.055*end;
+      const w=.882-.118*end**2+.023*Math.max(0,1-dist/.52);
+      const top=.945-.056*z/half-.108*end+(van?.075:0);
+      const side=[[w-.105,sill],[w-.028,sill+.022],[w,sill+.062],[w,top-.125],[w-.035,top-.065],[w-.106,top-.023],[w*.58,top]];
+      return [...side,[0,top+.018],...side.slice().reverse().map(([x,y])=>[-x,y])].map(([x,y])=>[x,y,z]);
+    }),body);
+    const rear=back+(van?.07:sedan?.69:estate?.25:.35), nose=front-(van?.5:.72);
+    const belt=van?.982:.912;
+    function cabin(z,t){
+      const h=belt+(roof-belt)*t,w=.832-.122*t;
+      return [[.81,belt-.052],[.837,belt],[w,h-.057],[w-.064,h-.011],[0,h+.01],
+        [-w+.064,h-.011],[-w,h-.057],[-.837,belt],[-.81,belt-.052]].map(([x,y])=>[x,y,z]);
+    }
+    loft([cabin(back,.14),cabin(rear,.91),cabin(nose,.91),cabin(front,.14)],windows);
+    const crown=(z,y)=>[[.727,y-.059],[.696,y-.012],[.52,y+.007],[0,y+.024],[-.52,y+.007],[-.696,y-.012],[-.727,y-.059]].map(([x,h])=>[x,h,z]);
+    loft([crown(rear-.022,roof-.025),crown(rear+.14,roof),crown((rear+nose)/2,roof+.017),crown(nose-.11,roof),crown(nose+.032,roof-.035)],body);
+    function bar(a,b,width,depth,color){
+      const u=new THREE.Vector3(...a),v=new THREE.Vector3(...b),dir=v.clone().sub(u);
+      const g=new THREE.BoxGeometry(width,dir.length(),depth);
+      g.applyMatrix4(new THREE.Matrix4().makeRotationFromQuaternion(
+        new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0,1,0),dir.normalize())));
+      u.lerp(v,.5); add(g,u.x,u.y,u.z,color);
+    }
+    if(van){
+      box(1.69,roof-.95,2.52,0,(roof+.91)/2,-.89);
+      box(.014,.95,.02,0,1.42,-2.154,dark);
+    }
+    for(const s of [-1,1]){
+      const pillar=van?.39:-.18;
+      bar([s*.827,belt,front],[s*.702,roof-.042,nose],.072,.081);
+      bar([s*.827,belt,back],[s*.702,roof-.042,rear],.096,.125);
+      bar([s*.839,belt,pillar],[s*.726,roof-.05,pillar-.05],.053,.109,dark);
+      bar([s*.84,belt,back],[s*.84,belt,front],.026,.03,0x353b42);
+      if(estate||van)box(.045,.054,nose-rear,s*.578,roof+.044,(rear+nose)/2,0x45494e);
+      box(.031,.085,2*axle-.76,s*.861,.224,0,dark);
+      for(const z of [pillar,pillar-.91]){
+        if(van&&z<0)continue;
+        box(.028,.035,.16,s*.886,.767,z+.19,0xa7acb0);
+        box(.012,.51,.012,s*.882,.545,z,0x35373a);
+      }
+      bar([s*.825,.96,front-.24],[s*.956,1.018,front-.29],.047,.062,dark);
+      add(new THREE.SphereGeometry(.106,10,6).scale(1,.58,.78),s*.956,1.027,front-.29);
+      box(.134,.063,.018,s*.961,1.025,front-.354,0x8798a6);
       for(const end of [-1,1]){
-        const z=end*(half-.77);
-        add(new THREE.CylinderGeometry(.314,.314,.245,low?10:16).rotateZ(Math.PI/2),side*.81,.314,z,0x141619);
-        add(new THREE.CylinderGeometry(.19,.19,.02,10).rotateZ(Math.PI/2),side*.938,.314,z,0x98a0a5);
+        const z=end*axle,seg=low?12:24;
+        const disc=(r,d,x,c)=>add(new THREE.CylinderGeometry(r,r,d,seg).rotateZ(Math.PI/2),s*x,.314,z,c);
+        disc(.337,.17,.725,0x090a0b);
+        disc(.314,.207,.799,0x161719);
+        disc(.213,.014,.907,0x8e9397);
+        disc(.183,.016,.91,0x303437);
+        disc(.057,.025,.917,0xbec1c5);
+        for(let k=0;k<5;k++)add(new THREE.BoxGeometry(.016,.16,.043).translate(0,.11,0).rotateX(k*TAU/5),s*.922,.314,z,0xb0b6bc);
+      }
+      for(const e of [-1,1]){
+        const z=e*half, y=e>0?.657:.743;
+        const lamp=(w,h,dy,c)=>add(new THREE.BoxGeometry(w,h,.072).rotateY(e*s*.19),s*.593,y+dy,z-e*.013,c);
+        lamp(.377,.14,0,e>0?0x586371:0x870916);
+        lamp(.334,.044,.032,e>0?0xfffbea:0xff3021);
+        box(.062,.04,.027,s*.73,y-.034,z-e*.001,0xff9836);
+        box(.463,.108,.018,0,.472,z+e*.017,0xedece3);
+        box(.027,.11,.022,-.218,.472,z+e*.017,0x28549a);
       }
     }
-    box(.94,.25,.07,0,.48,half-.032,0x171b21);
-    for(const s of [-1,1])box(.45,.115,.045,0,.5,s*(half-.006),0xe2e1d7);
-    md.parts=[body,trim].map((list,i)=>{
+    box(.735,.155,.031,0,.659,half,0x141619);
+    box(1.13,.124,.03,0,.327,half,0x141619);
+    for(let i=0;i<3;i++)box(.726,.009,.021,0,.61+.048*i,half+.017,0x82858a);
+    box(1.43,.107,.041,0,.291,-half,dark);
+    box(.137,.065,.09,-.52,.23,-half,0x56595a);
+    md.parts=[body,trim,windows].map((list,i)=>{
       const geo=new THREE.BufferGeometry();
       for(const key of Object.keys(list[0].attributes).filter(k=>k!=='uv')){
         const arr=new Float32Array(list.reduce((n,g)=>n+g.attributes[key].array.length,0));
@@ -868,11 +1005,13 @@ function traffic(o) {
         for(const g of list){const a=g.attributes[key].array;arr.set(a,offset);offset+=a.length;}
         geo.setAttribute(key,new THREE.BufferAttribute(arr,3));
       }
-      const mat=i||low||q===0?new THREE.MeshLambertMaterial({vertexColors:!!i}):
+      const mat=i===2 ? (low?new THREE.MeshLambertMaterial({color:0x1c2a38}):new THREE.MeshStandardMaterial({color:0x172636,metalness:.48,roughness:.105,envMap:o.env,envMapIntensity:1.55})) : i||low||q===0?new THREE.MeshLambertMaterial({vertexColors:!!i}):
         new THREE.MeshStandardMaterial({metalness:.36,roughness:.29,envMap:o.env});
       const im=new THREE.InstancedMesh(geo,mat,md.cap);
-      im.frustumCulled=false; im.count=0; im.castShadow=shadows&&q>1&&!i;
+      im.frustumCulled=false; im.castShadow=shadows&&q>1&&!i;
+      // Three r128 allocates instance colors from the current count.
       if(!i)im.setColorAt(0,new THREE.Color());
+      im.count=0;
       group.add(im); return {im,paint:!i};
     });
   }
