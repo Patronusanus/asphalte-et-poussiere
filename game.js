@@ -36,6 +36,7 @@ const store = { get(k, d) { try { const v = localStorage.getItem('ap_' + k); ret
 try { if (store.get('recv', 0) < 2) { /*RECV*/ // records remis à zéro (pénalités barrières/cuts, 2026-12-11)
   for (const k of Object.keys(localStorage)) if (/^ap_(best_|lbme_|lbrank_|lbq$)/.test(k)) localStorage.removeItem(k); store.set('recv', 2); } } catch (e) {}
 const S = Object.assign({ qual: 1, gear: 'auto', assist: 0.5, abs: 1, tc: 1, diff: 0.94, sound: 1, music: 1, fps: 0 }, store.get('opts', {}));
+S.diff = +S.diff; if (!(S.diff >= 0.8 && S.diff <= 1.1)) S.diff = 0.94; /*IA-DIFF*/
 if (!Array.isArray(S.fov) || S.fov.length !== 4) S.fov = [62, 62, 58, 66]; // FOV de base par vue : poursuite, poursuite lointaine, capot, cockpit
 const CAM_FR = ['Poursuite', 'Poursuite lointaine', 'Capot', 'Cockpit'];
 if (!S.ckv) { if (S.fov[3] <= 56) S.fov[3] = 66; S.ckv = 1; } // vue intérieure : FOV plus large par défaut
@@ -1383,7 +1384,7 @@ function physicsStep(dt) {
   for (const c of cars) {
     if (c.remote) continue;
     if (c.isPlayer && !c.done && !window.__aiPlayer) { Object.assign(c.inp, readInput(dt)); c.inp.steerAbs = null; }
-    else if (going) aiDrive(c, T, dt, c.isPlayer ? 0.9 : S.diff);
+    else if (going) aiDrive(c, T, dt, c.isPlayer ? 0.9 : S.diff > 0.5 ? S.diff : 0.94); /*IA-DIFF*/
     if (!going) { c.inp.brk = 1; c.inp.hb = 1; if (c.isPlayer) c.inp.thr = (keys.ArrowUp || keys.KeyW || touch.up) ? 1 : 0; else c.inp.thr = 0; }
     if (going && c.pen && c.pen.t > 0) c.inp.thr = Math.min(c.inp.thr, 0.2); // PENALITE : moteur bridé
     c.step(dt, env, { assist: c.isPlayer ? S.assist : 0.5, analog: c.isPlayer && padActive, drift: mode.id === 'drift' });
@@ -1800,13 +1801,13 @@ for (let i = 0; i < 4; i++) $('fov' + i).oninput = () => { $('fovV' + i).textCon
 function openOpts() { $('gGpu').textContent = 'Carte graphique : ' + gpuShort(GPU) + ' · ' + (navigator.hardwareConcurrency || '?') + ' cœurs';
   for (const k of GFX_KEYS) selVal(GFX_IDS[k], GX[k]); $('gCap').value = GX.cap; $('gHint').value = GX.hint; markPreset();
   $('gNote').textContent = (state === 'menu' ? 'Les ombres, le décor et les matériaux changent au prochain départ.' : 'Résolution, distance et limite FPS changent tout de suite ; ombres, décor et matériaux au prochain départ.') + ' L\'anticrénelage change au prochain chargement de la page.';
-  $('oGear').value = S.gear; $('oAssist').value = S.assist; $('oDiff').value = S.diff; $('oSound').value = S.sound; $('oMusic').value = S.music; $('oAbs').value = S.abs; $('oTc').value = S.tc; $('oFps').value = S.fps; for (let i = 0; i < 4; i++) { $('fov' + i).value = S.fov[i]; $('fovV' + i).textContent = S.fov[i] + '°'; } $('oOpts').classList.add('on'); }
+  $('oGear').value = S.gear; $('oAssist').value = S.assist; $('oDiff').value = S.diff >= 0.97 ? '1.0' : S.diff <= 0.9 ? '0.86' : '0.94'; /*IA-DIFF*/ $('oSound').value = S.sound; $('oMusic').value = S.music; $('oAbs').value = S.abs; $('oTc').value = S.tc; $('oFps').value = S.fps; for (let i = 0; i < 4; i++) { $('fov' + i).value = S.fov[i]; $('fovV' + i).textContent = S.fov[i] + '°'; } $('oOpts').classList.add('on'); }
 $('bOpts').onclick = openOpts; $('pOpts').onclick = openOpts;
 $('oClose').onclick = () => { const oldLQ = lobbyQ(), oldMat = GX.mat, oldSh = GX.shadow;
   for (const k of GFX_KEYS) GX[k] = +$(GFX_IDS[k]).value; GX.preset = formPreset(); if (GX.preset === 5) GX.preset = 0; GX.cap = +$('gCap').value; GX.hint = +$('gHint').value; GX.auto = false; S.qual = lobbyQ();
   if ((oldSh === 1) !== (GX.shadow === 1)) renderer.shadowMap.type = GX.shadow === 1 ? THREE.PCFShadowMap : THREE.PCFSoftShadowMap;
   if (state === 'menu' && (oldLQ !== lobbyQ() || oldMat !== GX.mat || (oldSh === 1) !== (GX.shadow === 1))) { try { const old = showroom; matCache.clear(); showroom = buildShowroom(); showroomCar(); disposeScene(old); show(curView); } catch (e) { console.warn(e); } }
-  S.gear = $('oGear').value; S.assist = +$('oAssist').value; S.diff = +$('oDiff').value; S.sound = +$('oSound').value; { const om = S.music; S.music = +$('oMusic').value; if (om !== S.music && (state === 'race' || state === 'done')) musicGo(); } S.abs = +$('oAbs').value; S.tc = +$('oTc').value; S.fps = +$('oFps').value; for (let i = 0; i < 4; i++) S.fov[i] = +$('fov' + i).value;
+  S.gear = $('oGear').value; S.assist = +$('oAssist').value; S.diff = +$('oDiff').value || 0.94; /*IA-DIFF*/ S.sound = +$('oSound').value; { const om = S.music; S.music = +$('oMusic').value; if (om !== S.music && (state === 'race' || state === 'done')) musicGo(); } S.abs = +$('oAbs').value; S.tc = +$('oTc').value; S.fps = +$('oFps').value; for (let i = 0; i < 4; i++) S.fov[i] = +$('fov' + i).value;
   store.set('opts', S); applyQuality(); if (player) { player.auto = S.gear === 'auto'; player.abs = !!S.abs; player.tc = !!S.tc; } if (!S.sound && AU.ctx) audioUpdate(null, 0, false); $('oOpts').classList.remove('on'); };
 $('bKeys').onclick = () => $('oKeys').classList.add('on'); $('kClose').onclick = () => $('oKeys').classList.remove('on');
 function alertBox(t) { $('eTitle').textContent = 'Oups'; $('eBody').textContent = t; $('oEnd').classList.add('on'); }
