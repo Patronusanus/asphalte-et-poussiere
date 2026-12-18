@@ -238,7 +238,7 @@ const LM = (x, y, z, rx, ry, rz, sx, sy, sz) => new THREE.Matrix4().compose(new 
 
 // ---------- construction ----------
 // Route des deux cols. Le sol et les pas utilisent les mêmes triangles.
-function alpineLoop(group, low, shadows) {
+function alpineLoop(group, low, shadows, quality) {
   const rand=rng(4139), x0=216, z0=-315, size=640, n=low?80:128, step=size/n;
   const smooth=t=>{t=clamp(t,0,1);return t*t*(3-2*t);};
   const geo=new THREE.PlaneGeometry(size,size,n,n).rotateX(-Math.PI/2).translate(x0+320,0,z0+320);
@@ -284,7 +284,7 @@ function alpineLoop(group, low, shadows) {
   tex.wrapS=tex.wrapT=THREE.ClampToEdgeWrapping;tex.anisotropy=low?2:8;
   const land=new THREE.Mesh(geo,new THREE.MeshLambertMaterial({map:tex}));
   land.receiveShadow=shadows;land.userData.cull=true;geo.computeBoundingSphere();group.add(land);
-  const count=low?240:700, matrix=new THREE.Matrix4();
+  const count=low?160:[310,550,810,1200][quality], matrix=new THREE.Matrix4();
   const pine=new THREE.InstancedMesh(new THREE.ConeGeometry(1,1,7),new THREE.MeshLambertMaterial(),count);
   pine.geometry.boundingSphere=new THREE.Sphere(new THREE.Vector3(528,30,5),380);
   pine.userData.cull=true;
@@ -494,19 +494,24 @@ function build(opts) {
     if(modern && h>4.5){
       for(let j=0;j<=bays;j++)detail(.14+(span-.28)*j/bays,4.35,.124,.23,h-4.35,.32,M.steel);
       if(!low)for(let y=6.4;y<h-.5;y+=6.4)detail(span/2,y,.21,span,.16,.51,M.metal);
-    }else{
+    }
+    if(!modern||q>0){
       const phase=Math.floor(Math.abs(x0+z1))%3;
-      for(let floor=2;floor*3.2+1.3<h;floor+=low?3:1){
+      for(let floor=2;floor*3.2+1.3<h;floor+=low?4:q===0?3:q===1?2:1){
         const y=floor*3.2;
         for(let j=0;j<bays;j++){
-          if((phase+j)%3===2)continue;
+          if(bays>1&&q<3&&(phase+j)%3===2)continue;
           const u=(j+.5)*span/bays, width=Math.min(4.4,span/bays-.4);
           detail(u,y,.54,width,.16,1.12,M.curb);
           detail(u,y+.17,1.045,width,.87,.075,low?M.metal:M.glass);
           detail(u,y+1.04,1.045,width,.065,.09,M.metal);
-          if(!low)for(const s of [-1,1]){
+          if(q>=1)for(const s of [-1,1]){
             detail(u+s*(width/2-.05),y+.16,.54,.092,.92,1.06,topMat);
-            detail(u+s*width*.21,y+.16,1.05,.045,.88,.056,M.metal);
+            if(q>1)detail(u+s*width*.21,y+.16,1.05,.045,.88,.056,M.metal);
+            if(q===3&&s===1&&(floor+j+phase)%3===0){
+              detail(u+.45,y+.16,.8,1.06,.28,.33,M.wood);
+              detail(u+.45,y+.44,.8,.99,.24,.31,M.hedge);
+            }
           }
         }
       }
@@ -766,7 +771,7 @@ function build(opts) {
   // lumières de la ville
   const sunDir = new THREE.Vector3(-0.6, 0.52, 0.62).normalize();
   const sun = new THREE.DirectionalLight('#fff0da', 1.65); group.add(sun, sun.target);
-  if (shadows) { sun.castShadow = true; const S = q > 1 ? 2048 : 1024; sun.shadow.mapSize.set(S, S); const sc = sun.shadow.camera; sc.left = -70; sc.right = 70; sc.top = 70; sc.bottom = -70; sc.near = 1; sc.far = 400; sun.shadow.bias = -0.0006; sun.shadow.normalBias = 0.04; }
+  if (shadows) { sun.castShadow = true; const S = q===3 ? 4096 : q > 1 ? 2048 : 1024; sun.shadow.mapSize.set(S, S); const sc = sun.shadow.camera; sc.left = -70; sc.right = 70; sc.top = 70; sc.bottom = -70; sc.near = 1; sc.far = 400; sun.shadow.bias = -0.0006; sun.shadow.normalBias = 0.04; }
   const hemi = new THREE.HemisphereLight('#b8cde8', '#6f604f', 0.62); group.add(hemi);
 
   // ---------- arbres (modèles de vegetation.js, instanciés par morceau) ----------
@@ -811,7 +816,20 @@ function build(opts) {
     for (let i = i0; i <= i1; i++) for (let j = j0; j <= j1; j++) { const l = grid.get(i + ',' + j); if (l) for (const o of l) if (!seen.has(o)) { seen.add(o); nearBuf.push(o); } }
     T.carCols(x, z, r, nearBuf); return nearBuf; }
   // limites de la ville
-  const altitude = alpineLoop(group,low,shadows);
+  // Borne double face, de part et d’autre de la porte du garage.
+  const terminalTex=ctex(512,256,(ctx,w,h)=>{
+    ctx.fillStyle='#101922';ctx.fillRect(0,0,w,h);
+    ctx.fillStyle='#50d79e';ctx.fillRect(0,0,w,10);
+    ctx.font='bold 34px sans-serif';ctx.fillText('GARAGE   /   01',32,65);
+    ctx.fillStyle='#ffffff';ctx.font='bold 52px sans-serif';ctx.fillText('MES VOITURES',32,143);
+    ctx.font='bold 32px sans-serif';ctx.fillText('[ E ]   SÉLECTION',32,217);
+  });
+  const panelMat=new THREE.MeshBasicMaterial({map:terminalTex,toneMapped:false});
+  for(const s of [-1,1]){
+    const panel=new THREE.Mesh(new THREE.PlaneGeometry(1.38,.69),panelMat);
+    panel.position.set(13.3+s*.83,1.52,2.55);panel.rotation.y=s*Math.PI/2;group.add(panel);
+  }
+  const altitude = alpineLoop(group,low,shadows,q);
   const BX0 = XS[0] - 22, BX1 = 800, BZ0 = ZS[0] - 22, BZ1 = ZS[ZS.length - 1] + 22;
 
   let time = 0, lastSig = '', cullT = 0, cullL = null, cullN = 0;
@@ -855,7 +873,7 @@ const PAINTS = ['#e9e9e6', '#e9e9e6', '#1a1b1e', '#1a1b1e', '#9ea3a8', '#9ea3a8'
 function traffic(o) {
   const { lanes, nodes, parked, q, low, shadows, group, R } = o;
   const NMOV = low ? 14 : q === 0 ? 22 : q === 1 ? 30 : 40;
-  const DN = low ? 32 : q === 0 ? 48 : 75; // distance des vrais modèles (au-delà : silhouettes)
+  const DN = low ? 23 : [36,56,78,105][q]; // distance des vrais modèles (au-delà : silhouettes)
 
   // Flotte locale, indépendante du catalogue jouable. Trois lots par carrosserie.
   const MOD = [
@@ -1080,7 +1098,12 @@ function traffic(o) {
         for (let i = 0; i < look.length; i += 3) { if (look[i] >= dObs) break; if (segDist(look[i + 1], look[i + 2], oo) < 1.55) { // priorité réciproque : celui qui est déjà engagé passe
             if (!oo.parked && oo.obs === c && ((oo.kind === 'man' && c.kind !== 'man') || (oo.kind === c.kind && oo.id < c.id))) break;
             dObs = look[i]; who = oo; break; } } }
-      if (player && player.onFoot) for (let i = 0; i < look.length; i += 3) { if (look[i] >= dObs) break; if (Math.hypot(look[i + 1] - player.x, look[i + 2] - player.z) < 1.5 && player.y < 2) { dObs = look[i]; who = player; break; } }
+      if(player?.parkedCar)for(let i=0;i<look.length&&look[i]<dObs;i+=3){
+        if(Math.hypot(look[i+1]-player.parkedCar.x,look[i+2]-player.parkedCar.z)<2.9){
+          dObs=look[i];who=player.parkedCar;break;
+        }
+      }
+      if (player) for (let i = 0; i < look.length; i += 3) { if (look[i] >= dObs) break; if (Math.hypot(look[i + 1] - player.x, look[i + 2] - player.z) < (player.onFoot?1.5:2.9) && player.y < 2) { dObs = look[i]; who = player; break; } }
       c.obs = who;
       if (dObs < 1e9) stopAt = Math.min(stopAt, dObs - 3.4);
       if (stopAt < 1e9) vmax = Math.min(vmax, stopAt <= 0.15 ? 0 : Math.sqrt(2 * 4.2 * stopAt));

@@ -532,6 +532,16 @@ function buildWorld(map, T) {
         if(!pits&&GX.mat>0){
           for(let floor=6;floor<h;floor+=GX.mat>1?6:12)
             put(0,floor,face,w,.24,.46,trim);
+          if(GX.mat>=2)for(let y=6;y<h-1.6;y+=GX.shadow>=3?3:6){
+            const rail=s*(d*.5+1.36), width=Math.min(w*.38,7);
+            for(const sign of [-1,1]){
+              const u=sign*w*.26;
+              put(u,y+.12,face+s*.59,width,.22,1.46,stone);
+              put(u,y+1.14,rail,width,.085,.09,trim);
+              for(const post of [-1,0,1])put(u+post*(width*.5-.06),y+.65,rail,.082,.97,.082,stone);
+              if(GX.shadow>=4)put(u,y+.52,rail,width,.52,.06,'#354658');
+            }
+          }
           for(const side of [-1,1])put(side*(w*.5-.24),h*.5,face,.47,h,.43,stone);
         }
       }
@@ -1568,7 +1578,7 @@ function hoodCamera(p, dt, eye) {
   const rx = _hu.y * _hf.z - _hu.z * _hf.y, rz = _hu.x * _hf.y - _hu.y * _hf.x; // vecteur droit approximatif (x, z)
   camPos.set(_hp.x + rx * vx, _hp.y + hoodS.y + vy, _hp.z + rz * vx);
   // regard légèrement vers le bas pour bien voir le capot et la route
-  const pitchDown = eye ? 0.05 : 0.01, fy = lerp(_hf.y, 0, lock * 0.5) - pitchDown;
+  const pitchDown = eye ? 0.093 : 0.01, fy = lerp(_hf.y, 0, lock * 0.5) - pitchDown;
   camLook.set(camPos.x + _hf.x * 30, camPos.y + fy * 30, camPos.z + _hf.z * 30);
   const nr = eye ? 0.04 : 0.06; if (camera.near !== nr) { camera.near = nr; camera.updateProjectionMatrix(); }
 }
@@ -1583,17 +1593,32 @@ function cockpitCam(p, dt) {
   const st = p.wheels[0].steer + p.wheels[1].steer; ck.userData.wheel.rotation.z = -st * 0.5 * 13;
   const G = ck.userData.gauge; G.t -= dt;
   if (G.t <= 0) { G.t = 1 / 15; const x = G.c.getContext('2d'), W = 512, H = 192; x.fillStyle = '#07080a'; x.fillRect(0, 0, W, H);
-    const tach = (cx, cy, r, v, mx, red, lab) => { x.lineWidth = 3; x.strokeStyle = '#3a3d44'; x.beginPath(); x.arc(cx, cy, r, Math.PI * 0.75, Math.PI * 2.25); x.stroke();
-      x.strokeStyle = '#e03a2a'; x.lineWidth = 6; x.beginPath(); x.arc(cx, cy, r - 4, Math.PI * (0.75 + 1.5 * red), Math.PI * 2.25); x.stroke();
+    const stripe=p.rpm/p.red;
+    for(let i=0;i<12;i++){
+      x.fillStyle=stripe>.48+i*.043?(i>9?'#ff4331':i>6?'#ffc940':'#46e5c1'):'#262d37';
+      x.fillRect(187+i*12,12,9,6);
+    }
+    const tach = (cx, cy, r, v, mx, red, lab) => {
+      const dial=x.createRadialGradient(cx,cy,9,cx,cy,r);
+      dial.addColorStop(0,'#1c2633');dial.addColorStop(.8,'#0b1017');dial.addColorStop(1,'#243141');
+      x.fillStyle=dial;x.beginPath();x.arc(cx,cy,r,0,TAU);x.fill(); x.lineWidth = 3; x.strokeStyle = '#3a3d44'; x.beginPath(); x.arc(cx, cy, r, Math.PI * 0.75, Math.PI * 2.25); x.stroke();
+      if(red<1){x.strokeStyle = '#e03a2a'; x.lineWidth = 6; x.beginPath(); x.arc(cx, cy, r - 4, Math.PI * (0.75 + 1.5 * red), Math.PI * 2.25); x.stroke();}
       x.fillStyle = '#cfd3da'; x.font = '600 15px Barlow, sans-serif'; x.textAlign = 'center';
       for (let i = 0; i <= 8; i++) { const a = Math.PI * (0.75 + 1.5 * i / 8); x.fillRect(cx + Math.cos(a) * (r - 12) - 1.5, cy + Math.sin(a) * (r - 12) - 1.5, 3, 3); }
+      for(let i=0;i<=40;i++){
+        const a=Math.PI*(.75+1.5*i/40),co=Math.cos(a),si=Math.sin(a);
+        x.fillStyle=i/40>red?'#ff6251':'#c6d6df';
+        x.fillRect(cx+co*74-1,cy+si*74-1,2,2);
+        if(i%5===0)x.fillText(String(Math.round(mx*i/40/(mx>1000?1000:1))),cx+co*55,cy+si*55+5);
+      }
       const a = Math.PI * (0.75 + 1.5 * clamp(v / mx, 0, 1.02)); x.strokeStyle = '#ff6a2a'; x.lineWidth = 4; x.beginPath(); x.moveTo(cx, cy); x.lineTo(cx + Math.cos(a) * (r - 10), cy + Math.sin(a) * (r - 10)); x.stroke();
       x.fillStyle = '#888c94'; x.fillText(lab, cx, cy + r * 0.62); };
     const red = p.red || 7000; tach(110, 100, 82, p.rpm, red * 1.1, 1 / 1.1, 'tr/min ×1000');
     tach(402, 100, 82, Math.abs(p.lon) * 3.6, 320, 1.1, 'km/h');
-    x.fillStyle = p.rpm > red * 0.96 ? '#ff3b2a' : '#f2f4f7'; x.font = '700 64px Barlow, sans-serif'; x.textAlign = 'center';
-    x.fillText(p.gear === -1 ? 'R' : p.shiftT > 0 ? 'N' : String(p.gear), 256, 92);
-    x.font = '600 30px Barlow, sans-serif'; x.fillStyle = '#9fe0ff'; x.fillText(Math.round(Math.abs(p.lon) * 3.6), 256, 140);
+    x.fillStyle = p.rpm > red * 0.96 ? '#ff3b2a' : '#f2f4f7'; x.font = '700 47px Barlow, sans-serif'; x.textAlign = 'center';
+    x.fillText(p.gear === -1 ? 'R' : p.shiftT > 0 ? 'N' : String(p.gear), 256, 70);
+    x.font = '600 30px Barlow, sans-serif'; x.fillStyle = '#9fe0ff'; x.fillText(Math.round(Math.abs(p.lon) * 3.6), 256, 112);
+    x.font='600 14px sans-serif';x.fillStyle='#b9c9de';x.fillText('KM/H',256,131);
     G.tex.needsUpdate = true; }
   const e = ck.userData.eye; hoodCamera(p, dt, e);
 }
@@ -1903,6 +1928,12 @@ makeTextures(); applyQuality(); showroom = buildShowroom(); renderModes(); showr
 if (window.CarLoad) CarLoad.boot(); else $('boot').remove(); /*CHARGEMENT*/
 requestAnimationFrame(frame);
 window.__game = { /*REPLAY*/ render: () => renderer.render(scene, camera), get renderer() { return renderer; }, get map() { return map; }, get skyMesh() { return skyMesh; }, get sun() { return sun; }, get headL() { return headL; }, emitSmoke, updateFx(d) { updateFx(d); updateSplash(d); }, get camMode() { return camMode; }, set camMode(v) { camMode = v; }, camReset() { if (cockMesh) { cockpitShow(false); cockMesh = null; } }, camera, get cars() { return cars; }, get track() { return track; }, get player() { return player; }, startRace, setSel(m, mp, c) { selMode = MODES.find(x => x.id === m); selMap = MAPS.find(x => x.id === mp); selCar = CARS.find(x => x.id === c); selColor = selCar.color; }, carPerf, keys, Track, MAPS, scene: () => scene, autoCar: () => autoCar(selCar.cat), /*AUTOCAR-API*/
+  cityCar(spec,color){
+    const c=new Car(window.Tuning?Tuning.spec(spec,{id:'libre'}):spec,color,true);
+    c.mesh=makeCarMesh(c);return c;
+  },
+  get driveOptions(){return {assist:S.assist,analog:false,drift:false,sound:S.sound};},
+  cityCockpit(c,dt){cockpitCam(c,dt);camera.position.copy(camPos);camera.lookAt(camLook);},
   lagS, GX, get state() { return state; }, get raceT() { return raceT; }, get cdT() { return cdT; }, set cdT(v) { cdT = v; }, get raceId() { return raceId; }, get au() { return AU; }, get lobby() { return lobby; }, get paused() { return paused; }, get net() { return NETH; }, flash: (t, d) => flash(t, d), /*FUSEE-API*/ get sess() { return sess; }, get mode() { return mode; },
   sel: () => ({ mode: selMode, map: selMap, car: selCar, color: selColor }), setMode(m, mp) { selMode = MODES.find(x => x.id === m) || selMode; selMap = MAPS.find(x => x.id === mp) || selMap; },
   setCar(c, col) { const s = CARS.find(x => x.id === c); if (s) { selCar = s; curCat = s.cat; selColor = col || s.color; } }, openGarage, show, showResults, quitToMenu, CARS, MODES, Car, allowedCats,

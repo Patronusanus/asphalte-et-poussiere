@@ -294,10 +294,10 @@ function build(spec, color, P) {
   // ---- cockpit (vue intérieure), construit seulement à la demande pour la voiture du joueur ----
   const mkCockpit = () => {
     const g = new THREE.Group();
-    const dashM = new THREE.MeshStandardMaterial({ color: '#17181c', roughness: 0.85, metalness: 0.05 });
+    const dashM = new THREE.MeshStandardMaterial({ color: new THREE.Color('#22242a').convertSRGBToLinear(), roughness: 0.85, metalness: 0.05 });
     const trimM = new THREE.MeshStandardMaterial({ color: '#2b2d33', roughness: 0.6, metalness: 0.2 });
     const lineM = new THREE.MeshStandardMaterial({ color: '#46474d', roughness: 0.95 });
-    const leath = new THREE.MeshStandardMaterial({ color: '#141416', roughness: 0.55 });
+    const leath = new THREE.MeshStandardMaterial({ color: new THREE.Color('#202027').convertSRGBToLinear(), roughness: 0.55 });
     const alu = new THREE.MeshStandardMaterial({ color: '#8a8d93', roughness: 0.3, metalness: 0.9 });
     const cageM = new THREE.MeshStandardMaterial({ color: spec.cat === 'rally' ? '#d6d8dc' : '#202226', roughness: 0.35, metalness: 0.6 });
     const ad = (geo, mat, x, y, z) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); m.receiveShadow = true; g.add(m); return m; };
@@ -306,7 +306,7 @@ function build(spec, color, P) {
       m.lookAt(x2, y2, z2); return m; };
     const open = !!st.open, roofT = open ? belt + 0.42 : st.roof;
     const ez = Math.max(st.ws1 - 0.3, st.r1 + 0.1), ex = clamp(0.36 * W / 1.8, 0.32, 0.42);
-    const ey = belt + (open ? 0.24 : Math.min(0.2, (roofT - belt) * 0.56));
+    const ey = belt + (open ? 0.24 : Math.min(0.19, (roofT - belt) * 0.49));
     const zD = Math.min(ez + 0.5, st.ws0 - 0.2), zW = st.ws0 - 0.02, dw = halfW(zD) * 1.84;
     // planche de bord : dessus légèrement incliné vers le pare-brise + face verticale
     const dd = zW - zD, top = ad(new THREE.BoxGeometry(dw, 0.05, dd), dashM, 0, belt - 0.015, zc(zD + dd / 2)); top.rotation.x = Math.atan2(0.05, dd);
@@ -315,22 +315,58 @@ function build(spec, color, P) {
     ad(new THREE.BoxGeometry(halfW(zD) * 1.9, 0.04, zD - st.rb), lineM, 0, flY, zc((zD + st.rb) / 2));
     ad(new THREE.BoxGeometry(dw * 0.98, 0.02, 0.02), alu, 0, belt - 0.06, zc(zD - 0.005)); // jonc décoratif
     // bloc compteurs devant le pilote
-    const bin = ad(new THREE.CylinderGeometry(0.2, 0.2, 0.22, 20, 1, true, -Math.PI / 2, Math.PI).rotateX(Math.PI / 2).rotateZ(0), dashM, ex, belt - 0.03, zc(zD + 0.04)); bin.scale.set(1.05, 0.5, 1);
-    bin.material = dashM.clone(); bin.material.side = THREE.DoubleSide;
     const gc = document.createElement('canvas'); gc.width = 512; gc.height = 192; const gtex = new THREE.CanvasTexture(gc);
     const gm = new THREE.MeshBasicMaterial({ map: gtex, toneMapped: false });
-    const gp = ad(new THREE.PlaneGeometry(0.36, 0.135).rotateY(Math.PI), gm, ex, belt + 0.015, zc(zD - 0.02)); gp.rotation.x = 0.3; gp.scale.setScalar(0.86);
+    const gp = ad(new THREE.PlaneGeometry(0.36, 0.135).rotateY(Math.PI), gm, ex, belt + 0.024, zc(zD - 0.024)); gp.rotation.x = 0.19; gp.scale.setScalar(1.02);
     // console centrale
     ad(new THREE.BoxGeometry(0.24, 0.3, 0.55), dashM, 0, belt - 0.22, zc(zD - 0.2));
     const lever = ad(new THREE.CylinderGeometry(0.012, 0.012, 0.16, 6), alu, 0, belt - 0.02, zc(zD - 0.36)); lever.rotation.x = -0.25;
     ad(new THREE.SphereGeometry(0.03, 10, 8), leath, 0, belt + 0.06, zc(zD - 0.38));
     // volant
-    const col = new THREE.Group(); col.position.set(ex, belt - 0.1, zc(ez + 0.42)); col.rotation.x = 0.55; g.add(col);
+    const col = new THREE.Group(); col.position.set(ex, belt - 0.17, zc(ez + 0.346)); col.rotation.x = 0.33; g.add(col);
     const spin = new THREE.Group(); col.add(spin);
     const rim = new THREE.Mesh(new THREE.TorusGeometry(0.165, 0.018, 8, 36), leath); spin.add(rim);
     const mark = new THREE.Mesh(new THREE.BoxGeometry(0.02, 0.03, 0.045), new THREE.MeshStandardMaterial({ color: spec.cat === 'rally' || spec.cat === 'drift' ? '#e8c21a' : '#c9ccd2', roughness: 0.5 })); mark.position.y = 0.165; spin.add(mark);
     for (const a of [0, Math.PI, -Math.PI / 2]) { const sp = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.035, 0.014), alu); sp.position.set(Math.cos(a) * 0.09, Math.sin(a) * 0.09, 0.005); sp.rotation.z = a; spin.add(sp); }
     const hub = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.06, 0.05, 16).rotateX(Math.PI / 2), leath); hub.position.z = 0.02; spin.add(hub);
+    // Garnitures et instruments adaptés à la largeur du tableau de bord.
+    const sport=['drift','rally','race'].includes(spec.cat), luxury=spec.style==='super';
+    const accent=new THREE.MeshStandardMaterial({color:sport?0xd84725:luxury?0x4193ad:0x858b96,metalness:.54,roughness:.36});
+    const trimColor=sport?0x181a1d:luxury?0x292f39:0x333139;
+    trimM.color.setHex(trimColor).convertSRGBToLinear();
+    const panelZ=zc(zD-.022);
+    const surround=ad(new THREE.BoxGeometry(.389,.15,.014),leath,ex,belt+.024,zc(zD-.015));
+    surround.rotation.x=.19;
+    ad(new THREE.BoxGeometry(dw*.94,.013,.012),accent,0,belt-.085,panelZ);
+    for(const x of [-dw*.38,0,dw*.38]){
+      const w=x===0?.178:.112;
+      ad(new THREE.BoxGeometry(w+.021,.081,.037),trimM,x,belt-.137,panelZ);
+      ad(new THREE.BoxGeometry(w,.061,.041),lineM,x,belt-.137,panelZ-.005);
+      if(P.mat!==0)for(let k=-2;k<=2;k++)
+        ad(new THREE.BoxGeometry(w,.004,.014),alu,x,belt-.137+k*.011,panelZ-.028);
+    }
+    for(const s of [-1,1]){
+      const grip=new THREE.Mesh(new THREE.SphereGeometry(.027,10,8),leath);
+      grip.scale.set(1,1.79,.95);grip.position.set(s*.159,.034,-.003);spin.add(grip);
+      const thumb=new THREE.Mesh(new THREE.BoxGeometry(.061,.039,.018),trimM);
+      thumb.position.set(s*.092,0,-.009);spin.add(thumb);
+      for(let j=0;j<3;j++){
+        const key=new THREE.Mesh(new THREE.BoxGeometry(.011,.013,.005),j===1?accent:alu);
+        key.position.set(s*(.074+j*.018),0,-.02);spin.add(key);
+      }
+      if(P.mat!==0){
+        const paddle=new THREE.Mesh(new THREE.BoxGeometry(.032,.132,.013),alu);
+        paddle.position.set(s*.123,.014,.038);col.add(paddle);
+        const ring=ad(new THREE.TorusGeometry(.026,.004,6,24),alu,s*.07,belt-.168,zc(zD-.484));
+        ring.rotation.x=.15;
+      }
+    }
+    if(P.mat!==0){
+      const inlay=ad(new THREE.BoxGeometry(.33,.046,.026),trimM,-ex,belt-.129,panelZ);
+      ad(new THREE.BoxGeometry(.23,.006,.014),accent,-ex,inlay.position.y,panelZ-.017);
+      const stitches=new THREE.Mesh(new THREE.TorusGeometry(.155,.002,5,60),accent);
+      stitches.position.z=-.015;spin.add(stitches);
+    }
     const colT = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.045, 0.3, 10).rotateX(Math.PI / 2), dashM); colT.position.z = 0.17; col.add(colT);
     // panneaux de portes et rebords de vitres
     for (const sd of [1, -1]) { const zm = (st.ws0 + st.r1) / 2, len = st.ws0 - st.r1 + 0.2, x = sd * halfW(zm) * 0.9;
@@ -340,7 +376,7 @@ function build(spec, color, P) {
       const hA = halfW(st.ws0) * 0.9, hB = halfW(st.ws1) * 0.74, hC = halfW(st.r1) * 0.88, yR = roofT - 0.035;
       for (const sd of [1, -1]) { beam(sd * hA, belt, zc(st.ws0 - 0.02), sd * hB, yR, zc(st.ws1), 0.075, trimM); // montants A
         beam(sd * hC, belt, zc(st.r1), sd * hB, yR, zc(st.r1 + 0.02), 0.09, trimM); } // montants B
-      ad(new THREE.BoxGeometry(hB * 2 + 0.06, 0.06, 0.14), trimM, 0, yR - 0.01, zc(st.ws1 - 0.04)); // traverse haute du pare-brise
+      ad(new THREE.BoxGeometry(hB * 2 + 0.06, 0.036, 0.098), trimM, 0, yR - 0.01, zc(st.ws1 - 0.04)); // traverse haute du pare-brise
       ad(new THREE.BoxGeometry(hB * 2.05, 0.02, st.ws1 - st.r1 + 0.1), lineM, 0, yR, zc((st.ws1 + st.r1) / 2)); // ciel de toit
       const mir = ad(new THREE.BoxGeometry(0.22, 0.06, 0.025), trimM, 0, yR - 0.06, zc(st.ws1 - 0.09)); mir.rotation.y = -0.12;
       ad(new THREE.BoxGeometry(0.205, 0.048, 0.004), new THREE.MeshStandardMaterial({ color: '#9fb4c8', roughness: 0.05, metalness: 1 }), 0.002, yR - 0.06, zc(st.ws1 - 0.103)).rotation.y = -0.12;
