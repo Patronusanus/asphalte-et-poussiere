@@ -1047,7 +1047,7 @@ const imported = {}; // modèles .glb importés par le joueur, par id de voiture
 function makeCarMesh(c) {
   if (window.Custo) try { window.Custo.pre(c); } catch (e) {} /*CUSTO*/
   const imp = imported[c.spec.id];
-  const root = window.CarModels.build(c.spec, c.color, { a: c.a, b: c.b, tw: c.P.tw, R: c.P.R, lo: (!c.isPlayer && GX.preset <= 1) || GX.preset === 0 || (c.remote && NETH.lo && GX.preset < 4), mat: GX.mat, noGlb: !!(imp && (c.isPlayer || state !== 'race')) });
+  const root = window.CarModels.build(c.spec, c.color, { a: c.a, b: c.b, tw: c.P.tw, R: c.P.R, lo: c.spec.cityOnly ? (GX.dens === 0 && GX.preset === 0) : (!c.isPlayer && GX.preset <= 1) || GX.preset === 0 || (c.remote && NETH.lo && GX.preset < 4), mat: GX.mat, noGlb: !!(imp && (c.isPlayer || state !== 'race')) });
   if (imp && (c.isPlayer || state !== 'race')) { root.userData.body.visible = false; for (const w of root.userData.wheels) w.piv.visible = false; const fi = window.CarModels.fitImported(imp.clone(true), c.P, c.spec); root.add(fi); if (fi.userData.hoodCam) root.userData.hoodCam = fi.userData.hoodCam; }
   if (c.remote && window.NetModels) try { window.NetModels.graft(c, root); } catch (e) { console.warn(e); } /*NETMODEL*/
   const cuOut = simplify(root); if (window.Custo) try { window.Custo.decorate(c, cuOut); } catch (e) { console.warn(e); } /*CUSTO*/

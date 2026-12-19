@@ -901,7 +901,7 @@ function build(opts) {
       d.stands.forEach((u,i)=>{
         const id=d.ids[d.ids.length-1-i],spec=GAME_DATA.CITY_CARS.find(c=>c.id===id);
         const c=new CarPhysics.Car(spec,spec.color,false);
-        const mesh=CarModels.build(spec,spec.color,{a:c.a,b:c.b,tw:c.P.tw,R:c.P.R,mat:low?0:1,lo:true});
+        const mesh=CarModels.build(spec,spec.color,{a:c.a,b:c.b,tw:c.P.tw,R:c.P.R,mat:opts.minimal?0:2,lo:!!opts.minimal});
         mesh.position.set(u,.31,-2.6);mesh.rotation.y=1.32;d.display.add(mesh);
       });
     }
@@ -1282,9 +1282,9 @@ const PAINTS = ['#e9e9e6', '#e9e9e6', '#1a1b1e', '#1a1b1e', '#9ea3a8', '#9ea3a8'
 function traffic(o) {
   const { lanes, nodes, parked, q, low, shadows, group, R } = o;
   const NMOV = low ? 18 : [28,42,58,74][q];
-  const DN = low ? 23 : [36,56,78,105][q]; // distance des vrais modèles (au-delà : silhouettes)
+  const DN = low ? 28 : [55,80,110,145][q]; // distance des vrais modèles (au-delà : silhouettes)
 
-  // Flotte locale, indépendante du catalogue jouable. Trois lots par carrosserie.
+  // Modèles de secours pendant le chargement du lot de circulation.
   const MOD = [
     {id:'citadine', length:3.86, roof:1.48, back:-1.55, front:1.08},
     {id:'break', length:4.52, roof:1.54, back:-1.96, front:1.12},
@@ -1451,6 +1451,90 @@ function traffic(o) {
   for (let k = 0; k < NMOV; k++) { const c = { id: nid++, parked: false, x: 0, z: 0, h: 0, v: 0, m: pickModel(), col: paint(), drv: 0.85 + R() * 0.25, stuck: 0, obs: null }; cars.push(c); all.push(c); }
   for (const md of MOD) { md.cap = all.filter(c => c.m === MOD.indexOf(md)).length + 1; }
   MOD.forEach(prep);
+  // Les voitures de circulation ne font pas partie du catalogue jouable.
+  // Une instance par véhicule visible, des géométries partagées par modèle.
+  const variants=[['compact','hatch'],['wagon','suv'],['van','pickup','offroad'],['sedan','coupe','sport']];
+  const fleet=[];
+  for(const c of all){
+    const choices=variants[c.m];
+    c.variant=choices[Math.floor(((c.id+1)*.61803398875%1)*choices.length)];
+    c.travel=0;
+  }
+  function importTraffic(scene){
+    scene.updateMatrixWorld(true);
+    const pending=[];
+    for(const id of variants.flat()){
+      const src=scene.getObjectByName(id);
+      if(!src)throw new Error('Modèle de circulation absent : '+id);
+      const size=new THREE.Box3().setFromObject(src).getSize(new THREE.Vector3());
+      const cap=all.reduce((n,c)=>n+(c.variant===id),0)+1;
+      const md={id,length:size.z,roof:size.y,width:size.x,parts:[],n:0};
+      const axles=[];
+      src.traverse(node=>{
+        if(!node.isMesh)return;
+        const geo=node.geometry.clone().applyMatrix4(node.matrixWorld);
+        const paint=node.name.startsWith('paint'),glass=node.name.startsWith('glass');
+        const wheel=node.name.startsWith('wheel');
+        const mat=node.material.clone();
+        if(glass){
+          mat.color.setHex(0x172b3e);mat.metalness=.42;mat.roughness=.15;
+          mat.transparent=false;mat.opacity=1;mat.depthWrite=true;
+        }
+        if(paint){mat.metalness=.28;mat.roughness=.31;mat.metalnessMap=null;mat.roughnessMap=null}
+        if(wheel){mat.metalness=.16;mat.roughness=.64}
+        if(o.env){mat.envMap=o.env;mat.envMapIntensity=glass?1.35:.78;}
+        const im=new THREE.InstancedMesh(geo,mat,cap);
+        im.frustumCulled=false;im.castShadow=shadows&&q>1&&paint;
+        if(paint)im.setColorAt(0,new THREE.Color());
+        im.count=0;
+        const part={im,paint};
+        if(wheel){
+          geo.computeBoundingBox();
+          const center=geo.boundingBox.getCenter(new THREE.Vector3());
+          part.center=center;
+          if(geo.boundingBox.max.y-geo.boundingBox.min.y>.36)axles.push(center);
+        }
+        md.parts.push(part);
+      });
+      // Les enjoliveurs séparés du SUV suivent l’axe du pneu voisin.
+      for(const part of md.parts)if(part.center){
+        const p=part.center;
+        if(axles.length)part.center=axles.reduce((a,b)=>a.distanceToSquared(p)<b.distanceToSquared(p)?a:b);
+        const {x,y,z}=part.center;
+        part.im.geometry.translate(-x,-y,-z);
+      }
+      pending.push(md);
+    }
+    for(const md of pending){
+      for(const p of md.parts)group.add(p.im);
+      for(const c of all)if(c.variant===md.id){c.model=md;c.col3=null}
+      fleet.push(md);
+    }
+    for(const md of MOD)for(const p of md.parts){
+      group.remove(p.im);p.im.geometry.dispose();p.im.material.dispose();
+    }
+  }
+  const ready=THREE.GLTFLoader?new Promise(resolve=>{
+    new THREE.GLTFLoader().load('cars/traffic.glb?v=1',asset=>{
+      try{importTraffic(asset.scene);resolve(true)}
+      catch(err){console.warn('Trafic de secours',err);resolve(false)}
+    },undefined,err=>{console.warn('Trafic de secours',err);resolve(false)});
+  }):Promise.resolve(false);
+  const localWheel=new THREE.Matrix4(),wheelWorld=new THREE.Matrix4();
+  function drawVehicle(md,c,matrix){
+    for(const p of md.parts){
+      let transform=matrix;
+      if(p.center){
+        localWheel.makeRotationX(c.travel/Math.max(.18,p.center.y));
+        localWheel.setPosition(p.center);
+        transform=wheelWorld.multiplyMatrices(matrix,localWheel);
+      }
+      p.im.setMatrixAt(md.n,transform);
+      if(p.paint)p.im.setColorAt(md.n,c.col);
+    }
+    md.n++;
+  }
+
 
   // --- graphe : manœuvres aux carrefours ---
   const turnOf = (L, O) => { const dot = L.dx * O.dx + L.dz * O.dz, cr = L.dx * O.dz - L.dz * O.dx; return dot > 0.7 ? 'S' : dot < -0.7 ? 'U' : cr > 0 ? 'R' : 'L'; };
@@ -1520,6 +1604,7 @@ function traffic(o) {
       if (stopAt < 1e9) { const req = stopAt > 0.05 ? -c.v * c.v / (2 * stopAt) : -9; if (req < -0.6) a = Math.min(a, Math.max(-9, req * 1.2)); } // freinage cinématique : on s'arrête à la ligne
       c.v = Math.max(0, c.v + a * dt);
       c.s += c.v * dt;
+      c.travel += c.v * dt;
       if (c.s >= P.len) { const over = c.s - P.len;
         if (c.kind === 'lane') { if (!c.next) { place(c, player); continue; } c.path = man(c.lane, c.next); c.kind = 'man'; c.s = over; }
         else { c.lane = c.next; c.path = c.lane.path; c.kind = 'lane'; c.s = over; c.next = chooseNext(c.lane); } }
@@ -1535,18 +1620,19 @@ function traffic(o) {
     acc += Math.min(dt, 0.1); while (acc >= 1 / 30) { step(1 / 30, t, player); acc -= 1 / 30; }
     for (const c of cars) if (c.lane) { at(c.path, c.s, tmp); c.x = tmp.x; c.z = tmp.z; c.h = tmp.h; }
     cam.getWorldDirection(fwd); const cx = cam.position.x, cz = cam.position.z, far = cam.userData.fogFar || 400;
-    for (const md of MOD) md.n = 0; let np = 0, nb = 0;
+    const activeModels=fleet.length?fleet:MOD;
+    for (const md of activeModels) md.n = 0; let np = 0, nb = 0;
     for (const c of all) { const dx = c.x - cx, dz = c.z - cz, d2 = dx * dx + dz * dz; if (d2 > far * far) continue; if (dx * fwd.x + dz * fwd.z < -12 && d2 > 400) continue;
       qq.setFromAxisAngle(UP, c.h); pp.set(c.x, 0.02, c.z); m4.compose(pp, qq, one);
-      const md = c.m >= 0 ? MOD[c.m] : null;
-      if (md && md.parts && d2 < DN * DN) { for (const p of md.parts) { p.im.setMatrixAt(md.n, m4); if (p.paint) p.im.setColorAt(md.n, c.col); } md.n++; if (nb < total) blobIM.setMatrixAt(nb++, m4); }
+      const md=c.model||MOD[c.m];
+      if (md && md.parts && d2 < DN * DN) { drawVehicle(md,c,m4); if (nb < total) blobIM.setMatrixAt(nb++, m4); }
       else { proxyIM.setMatrixAt(np, m4); proxyIM.setColorAt(np, c.col); np++; if (d2 < 120 * 120 && nb < total) blobIM.setMatrixAt(nb++, m4); } }
-    for (const md of MOD) if (md.parts) for (const p of md.parts) { p.im.count = md.n; p.im.instanceMatrix.needsUpdate = true; if (p.paint && p.im.instanceColor) p.im.instanceColor.needsUpdate = true; }
+    for (const md of activeModels) if (md.parts) for (const p of md.parts) { p.im.count = md.n; p.im.instanceMatrix.needsUpdate = true; if (p.paint && p.im.instanceColor) p.im.instanceColor.needsUpdate = true; }
     proxyIM.count = np; proxyIM.instanceMatrix.needsUpdate = true; if (proxyIM.instanceColor) proxyIM.instanceColor.needsUpdate = true; blobIM.count = nb; blobIM.instanceMatrix.needsUpdate = true;
   }
   // boîtes de collision des voitures proches du joueur
-  function carCols(x, z, r, out) { for (const c of all) { if (Math.abs(c.x - x) > r + 3 || Math.abs(c.z - z) > r + 3) continue; c.col3 = c.col3 || { hx: 0.94, hz: MOD[c.m].length/2, y0: 0, y1: MOD[c.m].roof, car: c }; const b = c.col3; b.x = c.x; b.z = c.z; b.rot = c.h; out.push(b); } }
-  return { cars, all, update, carCols, MOD, stats: () => ({ moving: cars.length, parked: all.length - cars.length, models: MOD.filter(m => m.parts).length, near: MOD.reduce((s, m) => s + m.n, 0), proxies: proxyIM.count }) };
+  function carCols(x, z, r, out) { for (const c of all) { if (Math.abs(c.x - x) > r + 3 || Math.abs(c.z - z) > r + 3) continue; const model=c.model||MOD[c.m]; c.col3 = c.col3 || { hx: (model.width||1.88)/2, hz: model.length/2, y0: 0, y1: model.roof, car: c }; const b = c.col3; b.x = c.x; b.z = c.z; b.rot = c.h; out.push(b); } }
+  return { cars, all, update, carCols, ready, get MOD(){return fleet.length?fleet:MOD}, stats: () => ({ moving: cars.length, parked: all.length - cars.length, models: fleet.length||MOD.length, near: (fleet.length?fleet:MOD).reduce((s, m) => s + m.n, 0), proxies: proxyIM.count }) };
 }
 
 window.Ville = { build, XS, ZS, GARAGE };

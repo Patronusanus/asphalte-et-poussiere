@@ -607,7 +607,9 @@ function loadGLB(id, lo) {
   const e = glbCache[key] = {};
   e.p = new Promise(res => {
     if (!THREE.GLTFLoader || !GLB[id]) return res(null);
-    new THREE.GLTFLoader().load(GLB_BASE + key + (window.CAR_GLB_EXT || '.glb'), g => { // .glb (site public) ou glTF JSON (.json, artifact claude.ai)
+    const revised=window.GAME_DATA?.CITY_CARS?.some(c=>c.id===id);
+    const url=GLB_BASE+key+(window.CAR_GLB_EXT||'.glb');
+    new THREE.GLTFLoader().load(revised&&!window.CAR_GLB_BASE?url+'?v=original-1':url, g => { // .glb (site public) ou glTF JSON (.json, artifact claude.ai)
       const sc = g.scene; sc.updateMatrixWorld(true);
       const W = {}; let body = null, info = null;
       sc.traverse(n => { if (/^W[FR][LR]$/.test(n.name) && !W[n.name]) W[n.name] = n; else if (n.name === 'BODY' && !body) body = n; if (!info && n.userData && n.userData.car) info = n.userData.car; });
@@ -656,22 +658,6 @@ function attachGLB(root, spec, color, P, d) {
       return P.mat === 0 ? lambert(m) : m; };
     o.material = Array.isArray(o.material) ? o.material.map(one) : one(o.material); };
   body.traverse(fix);
-  if(spec.id==='m3g80'){
-    const trim=new THREE.MeshStandardMaterial({color:0x15191c,roughness:.36,metalness:.5});
-    const line=(a,b,r)=>{
-      const start=new THREE.Vector3(...a),end=new THREE.Vector3(...b),dir=end.clone().sub(start);
-      const bar=new THREE.Mesh(new THREE.CylinderGeometry(r,r,dir.length(),6),trim);
-      bar.position.lerpVectors(start,end,.5);bar.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),dir.normalize());holder.add(bar);
-    };
-    for(const side of [-1,1]){
-      const points=[[.904,.29,-.16],[.925,.66,-.16],[.914,.91,-.16],[.846,1,-.16],[.67,1.35,-.24]];
-      points.forEach(p=>p[0]*=side);
-      for(let i=1;i<points.length;i++)line(points[i-1],points[i],i>=4?.039:.008);
-      for(const z of [-.88,.04])line([side*.915,.867,z-.066],[side*.915,.867,z+.066],.021);
-      line([side*.94,.52,-.96],[side*.913,.91,-1.13],.009);
-      line([side*.913,.91,-1.13],[side*.69,1.29,-1.01],.028);
-    }
-  }
   // roues : on remplace le contenu des pivots procéduraux (même ordre : gauche = x > 0)
   for (const w of ud.wheels) {
     const front = w.front, left = w.piv.position.x > 0;

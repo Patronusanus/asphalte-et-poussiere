@@ -362,16 +362,16 @@ function refreshDyn(dt) {
 
 // ---------- la ville (ville.js), accrochée dans la scène du lobby ----------
 const CITY = { V: null, key: '', att: false, saved: null, compile: false, building: false };
-function cityQ() { const gx = G.GX || {}; const low = gx.dens === 0; const q = low ? 0 : gx.shadow >= 4 ? 3 : gx.shadow >= 3 ? 2 : gx.shadow >= 1 ? 1 : 0; return { q, low, key: q + (low ? 'L' : 'N') }; }
+function cityQ() { const gx = G.GX || {}; const low = gx.dens === 0; const q = low ? 0 : gx.shadow >= 4 ? 3 : gx.shadow >= 3 ? 2 : gx.shadow >= 1 ? 1 : 0; const minimal=low&&gx.preset===0; return { q, low, minimal, key: q + (minimal ? 'M' : low ? 'L' : 'N') }; }
 function disposeCity(V) { V.group.traverse(o => { if (o.geometry) o.geometry.dispose(); const m = o.material; if (m) (Array.isArray(m) ? m : [m]).forEach(x => { for (const k in x) if (x[k] && x[k].isTexture) x[k].dispose(); x.dispose(); }); }); }
 function ensureCity() {
   if (!window.Ville || CITY.building) return;
-  const { q, low, key } = cityQ(); if (CITY.V && CITY.key === key) return;
+  const { q, low, minimal, key } = cityQ(); if (CITY.V && CITY.key === key) return;
   CITY.building = true; loadEl.classList.add('on');
   setTimeout(() => { // laisse l'écran de chargement s'afficher
     if (CITY.V) { detachCity(); disposeCity(CITY.V); CITY.V = null; }
     let V = null;
-    try { const env = window.CarModels && CarModels.makeEnv ? CarModels.makeEnv(G.renderer, '#4f7fc0', '#b9b2a6', '#fff0da') : null; V = Ville.build({ q, low, env }); }
+    try { const env = window.CarModels && CarModels.makeEnv ? CarModels.makeEnv(G.renderer, '#4f7fc0', '#b9b2a6', '#fff0da') : null; V = Ville.build({ q, low, minimal, env }); }
     catch (e) { console.error('ville', e); }
     CITY.V = V; CITY.key = key; CITY.building = false; CITY.compile = !!V; if (!V) loadEl.classList.remove('on');
     window.Freeroam.city = V;
