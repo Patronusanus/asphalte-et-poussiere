@@ -78,3 +78,16 @@ Modèles Sketchfab récupérés via Objaverse, CC BY 4.0, adaptés (axe et taill
 - or (Croisillons dorés) : « BBS LM » par Lexyc16, CC BY 4.0, https://sketchfab.com/3d-models/93fbcf56ebab4be99f00b8b1246b6010
 - w_touge (Aileron sur pieds) : « Universal Spoiler 2 » par the_86_guy, CC BY 4.0, https://sketchfab.com/3d-models/d5ba2afc8faa496d95b64cb985b94a69
 - w_gt (Aileron GT carbone) : « Universal Spoiler 1 » par the_86_guy, CC BY 4.0, https://sketchfab.com/3d-models/5e118ed64b6b4cdb9b5a2931c06a0bc4
+
+## Concessions du mode libre
+
+Modèles adaptés pour le jeu, avec réduction des maillages et textures, mise à échelle et séparation des roues. [Licence CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)
+
+- m4 · [BMW M4 Competition M Package](https://sketchfab.com/3d-models/bmw-m4-competition-m-package-5c0a2dafb1ad408d9fc9eeef9aee531b) par 𝙎𝙍𝙏 𝙋𝙚𝙧𝙛𝙤𝙢𝙖𝙣𝙘𝙚™ (https://sketchfab.com/TheRealSRT)
+- laf · [Ferrari laferrari](https://sketchfab.com/3d-models/ferrari-laferrari-f75b682bb0de4a14b3b6c1f52862ca48) par SC (https://sketchfab.com/srineshchethiya)
+- cgt · [2005 Porsche Carrera GT](https://sketchfab.com/3d-models/2005-porsche-carrera-gt-0920bd50e34041269a6c5144eb1016e6) par koyd (https://sketchfab.com/koyd)
+- p918 · [Porsche 918 Spyder](https://sketchfab.com/3d-models/porsche-918-spyder-a052ffe9832c4197b861c1a947618e46) par srush651 (https://sketchfab.com/srush651)
+- lp · [Lamborghini Aventador LP700](https://sketchfab.com/3d-models/lamborghini-aventador-lp700-67796ac0bfa54c5cbe34dffc9847264d) par David_Holiday (https://sketchfab.com/David_Holiday)
+- count · [Lamborghini Countach lp500s - Special 500k views](https://sketchfab.com/3d-models/lamborghini-countach-lp500s-special-500k-views-32e9ee8d129e4c2992e1753b4fc3094c) par SDC PERFORMANCE™️ (https://sketchfab.com/3Duae)
+- italia · [Ferrari 458 Italia](https://sketchfab.com/models/57bf6cc56931426e87494f554df1dab6) par vicent091036, via [Three.js](https://github.com/mrdoob/three.js/issues/23089). Matériaux adaptés.
+- m3g80 · adaptation du modèle m4 ci-dessus, avec pavillon, peinture et détails de portes modifiés.

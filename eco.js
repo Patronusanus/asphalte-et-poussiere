@@ -36,8 +36,9 @@ const RANKED_K = 1; // bonus en classé (Lucas, 2026-12-11 : pleins partout)
 const bonusTxt = (b, k = 1) => Object.entries(b).map(([n, v]) => `${BN[n]} +${+(v * k).toFixed(1)} %`);
 const GRIP = [{ id: 'grip_1', price: 700, pct: 3 }, { id: 'grip_2', price: 1500, pct: 6 }, { id: 'grip_3', price: 3000, pct: 9 }];
 const PACKS = [{ n: 500, e: '0,99 €' }, { n: 1200, e: '1,99 €', b: '+20 %' }, { n: 2600, e: '3,99 €', b: '+30 %' }, { n: 6000, e: '7,99 €', b: '+50 %' }];
+const inventoryCars = CARS.concat(GD.CITY_CARS);
 function priceOf(item) {
-  if (item.startsWith('car_')) { const c = CARS.find(x => 'car_' + x.id === item); return c ? carPrice(c) : null; }
+  if (item.startsWith('car_')) { const c = inventoryCars.find(x => 'car_' + x.id === item); return c ? carPrice(c) : null; }
   if (item.startsWith('aura_')) { const a = AURAS.find(x => 'aura_' + x.id === item); return a ? a.price : null; }
   if (item.startsWith('tu_')) return window.Tuning ? window.Tuning.priceOf(item) : null;
   if (item.startsWith('cos_') && window.Custo && window.Custo.priceOf(item) != null) return window.Custo.priceOf(item); /*CUSTO*/
@@ -172,7 +173,7 @@ async function flushEarn() {
 async function buy(item) {
   const p = priceOf(item); if (p == null || owns(item)) return false;
   if (W.c < p) { toast('Pas assez de speedcoins : il te manque ' + sc(p - W.c)); return false; }
-  if (item.startsWith('car_')) { const car = CARS.find(x => 'car_' + x.id === item); if (car && !rankOk(car)) { toast('Catégorie ' + esc(clsOf(car).name) + ' : il faut le rang ' + TIERS[clsOf(car).r].n + ' pour l’acheter.'); return false; } }
+  if (item.startsWith('car_')) { const car = inventoryCars.find(x => 'car_' + x.id === item); if (car && !rankOk(car)) { toast('Catégorie ' + esc(clsOf(car).name) + ' : il faut le rang ' + TIERS[clsOf(car).r].n + ' pour l’acheter.'); return false; } }
   if (!API) { W.c -= p; W.inv[item] = true; saveLocal(); refresh(); return true; }
   if (!W.srv) { toast('Boutique hors ligne pour le moment. Réessaie dans un instant.'); return false; }
   try {
@@ -646,10 +647,10 @@ for (const id of ['eRestart', 'pRestart', 'eMenu', 'pQuit']) {
 // règles Firebase complètes (classement + porte-monnaie + rang + recherche) : ECO.rules() dans la console
 function rules() {
   const base = JSON.parse(LB.rules()).rules;
-  const items = [...CARS.filter(c => carPrice(c) > 0).map(c => ['car_' + c.id, carPrice(c)]), ...AURAS.filter(a => a.price).map(a => ['aura_' + a.id, a.price]), ...GRIP.map(g => [g.id, g.price]), ...(window.Custo ? window.Custo.ruleItems() : [])];
+  const items = [...inventoryCars.filter(c => carPrice(c) > 0).map(c => ['car_' + c.id, carPrice(c)]), ...AURAS.filter(a => a.price).map(a => ['aura_' + a.id, a.price]), ...GRIP.map(g => [g.id, g.price]), ...(window.Custo ? window.Custo.ruleItems() : [])];
   const PX = window.RacePass ? RacePass.rules() : null; if (PX) items.push(...PX.items);
   const nd = k => `newData.child('${k}').val()`, od = k => `data.child('${k}').val()`;
-  const need = i => { const c = i.startsWith('car_') && CARS.find(x => 'car_' + x.id === i); const r = c ? clsOf(c).r || 0 : 0; return r ? ` && root.child('rk').child($uid).child('r').val() >= ${r * TIER_W}` : ''; };
+  const need = i => { const c = i.startsWith('car_') && inventoryCars.find(x => 'car_' + x.id === i); const r = c ? clsOf(c).r || 0 : 0; return r ? ` && root.child('rk').child($uid).child('r').val() >= ${r * TIER_W}` : ''; };
   const tune = window.Tuning ? Tuning.ruleItems() : [];
   const priceOk = '(' + items.map(([i, p]) => `(${nd('i')} === '${i}' && ${od('c')} - ${nd('c')} === ${p}${need(i)})`).concat(tune.map(([rx, p]) => `(${nd('i')}.matches(/^${rx}$/) && ${od('c')} - ${nd('c')} === ${p})`)).join(' || ') + ')';
   const init = `(!data.exists() && ${nd('k')} === 'init' && ${nd('c')} === ${WELCOME} && ${nd('e')} === 0 && ${nd('w')} === 0 && ${nd('s')} === now)`;

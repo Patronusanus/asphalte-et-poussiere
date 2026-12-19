@@ -475,10 +475,189 @@ cancel.style.background='#bbc4cd';
 const owned=c=>!window.ECO||!ECO.owns||ECO.owns('car_'+c.id);
 const byTerminal=()=>Math.hypot(S.x-13.5,S.z-2.55)<4.5 || (S.inside&&Math.hypot(S.x,S.z)<5.5);
 const byCar=()=>ride.car&&Math.hypot(S.x-ride.car.x,S.z-ride.car.z)<3.4;
+const cityStock=window.GAME_DATA.CITY_CARS;
+const garageStock=()=>G.CARS.concat(cityStock);
+const nearestDealer=()=>CITY.att&&CITY.V?.dealers?.find(d=>Math.hypot(d.x-S.x,d.z-S.z)<5.4);
+const shop=document.createElement('dialog');
+shop.style.cssText=kiosk.style.cssText+';width:min(540px,92vw);max-height:88vh;overflow:auto';
+shop.innerHTML='<small style="letter-spacing:2px">CONCESSION · MODE LIBRE</small><h2></h2><select aria-label="Modèle exposé" style="width:100%;font:inherit;background:#18232e;color:white;padding:10px;border-radius:6px"></select><p></p><p role="status"></p><button>Acheter</button> <button>Fermer</button>';
+document.body.appendChild(shop);
+const models=shop.querySelector('select'),[info,status]=shop.querySelectorAll('p'),[purchase,closeShop]=shop.querySelectorAll('button');
+let confirmed='',busy=false;
+function refreshModel(){
+  const car=cityStock.find(c=>c.id===models.value);
+  const mine=owned(car),price=ECO.carPrice(car),short=price>ECO.W.c;
+  info.textContent=car.hp+' ch · '+car.kg+' kg · '+car.drive+' · '+price.toLocaleString('fr-FR')+' speedcoins';
+  status.textContent=mine?'Dans ton garage. Utilise la borne pour la sortir.':'Solde de '+ECO.W.c.toLocaleString('fr-FR')+' speedcoins.'+(short?' Il manque '+(price-ECO.W.c)+' speedcoins.':'');
+  purchase.disabled=mine||short||busy;purchase.textContent=mine?'Déjà achetée':'Acheter';
+  confirmed='';
+}
+function openDealer(d){
+  if(!d||ride.menu||!window.ECO||ride.driving)return;
+  ride.menu=true;
+  shop.querySelector('h2').textContent=d.name+' · '+d.brand;
+  shop.querySelector('small').style.color=d.accent;
+  models.replaceChildren();
+  for(const id of d.ids){const car=cityStock.find(c=>c.id===id);models.add(new Option(car.name,id))}
+  models.selectedIndex=0;refreshModel();
+  for(const k in keys)keys[k]=false;
+  unlock();shop.showModal();models.focus();
+}
+models.onchange=refreshModel;
+purchase.onclick=async()=>{
+  if(busy||purchase.disabled)return;
+  const id=models.value,item='car_'+id;
+  if(confirmed!==id){confirmed=id;purchase.textContent='Confirmer cet achat';return;}
+  busy=true;purchase.disabled=models.disabled=true;
+  let ok=false;
+  try{ok=await ECO.buy(item)}finally{
+    busy=false;models.disabled=false;
+    if(shop.open){refreshModel();if(!ok)status.textContent='Achat refusé. Vérifie la connexion et ton solde.'}
+  }
+};
+closeShop.onclick=()=>{if(!busy)dismissKiosk()};
+shop.oncancel=e=>{e.preventDefault();closeShop.click()};
+const guide=document.createElement('div');
+guide.style.cssText='display:grid;gap:6px;margin-top:20px';
+kiosk.appendChild(guide);
+let destination=null;
+// Graphe indépendant de la circulation. Les raccords des cols sont aux deux extrémités.
+function roadGraph(V){
+  const pts=[],edges=[],junctions=new Map();
+  function add(p){pts.push({x:p.x,z:p.z,adj:[]});return pts.length-1}
+  function link(a,b){
+    const u=pts[a],v=pts[b],len=Math.hypot(u.x-v.x,u.z-v.z);
+    u.adj.push([b,len]);v.adj.push([a,len]);edges.push([u,v]);
+  }
+  for(const n of V.nodes)junctions.set(n,add(n));
+  const seen=new Set();
+  for(const {from,to} of V.lanes){
+    const a=junctions.get(from),b=junctions.get(to),key=Math.min(a,b)+'/'+Math.max(a,b);
+    if(seen.has(key))continue;seen.add(key);
+    const count=Math.ceil(Math.hypot(to.x-from.x,to.z-from.z)/6);
+    let prev=a;
+    for(let i=1;i<count;i++){
+      const t=i/count,next=add({x:from.x+(to.x-from.x)*t,z:from.z+(to.z-from.z)*t});
+      link(prev,next);prev=next;
+    }
+    link(prev,b);
+  }
+  function nearest(p,max=pts.length){
+    let best=Infinity,idx=0;
+    for(let i=0;i<max;i++){
+      const d=(pts[i].x-p.x)**2+(pts[i].z-p.z)**2;
+      if(d<best){best=d;idx=i}
+    }
+    return idx;
+  }
+  const route=V.alpineRoad;
+  let prev=nearest(route[0],V.nodes.length);
+  for(let i=0;i<route.length;i+=2){const next=add(route[i]);link(prev,next);prev=next}
+  link(prev,nearest(route[route.length-1],V.nodes.length));
+  let last=-1,dist,parent;
+  function path(start,goal){
+    const a=nearest(start),b=nearest(goal);
+    if(last!==b){
+      last=b;dist=new Float64Array(pts.length).fill(Infinity);parent=new Int32Array(pts.length).fill(-1);
+      const queue=[b];dist[b]=0;
+      for(let i=0;i<queue.length;i++){
+        const j=queue[i];
+        for(const [k,len] of pts[j].adj)if(dist[j]+len<dist[k]){
+          dist[k]=dist[j]+len;parent[k]=j;queue.push(k);
+        }
+      }
+    }
+    const line=[];for(let i=a;i!==-1;i=parent[i])line.push(pts[i]);
+    return {line,meters:dist[a]+Math.hypot(pts[b].x-goal.x,pts[b].z-goal.z)};
+  }
+  return {edges,path};
+}
+const mini=document.createElement('canvas');
+mini.width=440;mini.height=366;
+mini.style.cssText='position:absolute;right:20px;bottom:72px;width:clamp(148px,18vw,220px);border:1px solid #ffffff4a;border-radius:16px;box-shadow:0 6px 24px #0006';
+hud.appendChild(mini);
+const atlas=document.createElement('dialog');
+atlas.style.cssText='margin:auto;background:#111b26;color:white;border:1px solid #455264;border-radius:16px;width:min(94vw,1100px);padding:16px;font:15px system-ui';
+atlas.innerHTML='<header style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px"><strong>CARTE · Ville et cols</strong><button>Fermer (M)</button></header><canvas width="1600" height="760" style="width:100%;display:block;cursor:crosshair;touch-action:none"></canvas><p>Clique sur la carte pour tracer un trajet. Le trait pointillé indique la fin du trajet hors route.</p><div style="display:flex;gap:6px;flex-wrap:wrap"></div>';
+document.body.appendChild(atlas);
+const full=atlas.querySelector('canvas'),home={x:14,z:1,name:'Garage'};
+let gps=null,gpsCity=null,nextPaint=0;
+function mapPlayer(){return ride.driving?ride.car:S}
+function drawMap(big){
+  const V=CITY.V,p=mapPlayer();if(!V||!p)return;
+  if(gpsCity!==V){gps=roadGraph(V);gpsCity=V}
+  const canvas=big?full:mini,ctx=canvas.getContext('2d'),w=canvas.width,h=canvas.height;
+  const scale=big ? .92 : ride.driving ? 1.52 : 2.5;
+  const cx=big?345:p.x,cz=big?0:p.z;
+  const X=u=>w/2+(u.x-cx)*scale,Y=u=>h/2-(big?24:0)+(u.z-cz)*scale;
+  const stops=[home,...V.dealers];
+  ctx.fillStyle='#192d30';ctx.fillRect(0,0,w,h);
+  ctx.fillStyle='#202935';ctx.fillRect(X({x:-462}),Y({z:-361}),696*scale,730*scale);
+  if(big){
+    ctx.fillStyle='#2c4744';ctx.font='bold 42px system-ui';ctx.fillText('LES COLS',860,345);
+    ctx.fillStyle='#334155';ctx.fillText('VILLE',115,351);
+  }
+  ctx.lineCap=ctx.lineJoin='round';
+  ctx.beginPath();
+  for(const [a,b] of gps.edges){
+    if(!big&&(Math.abs(a.x-cx)>170||Math.abs(a.z-cz)>150))continue;
+    ctx.moveTo(X(a),Y(a));ctx.lineTo(X(b),Y(b));
+  }
+  ctx.strokeStyle='#435565';ctx.lineWidth=scale*10;ctx.stroke();
+  ctx.strokeStyle='#748795';ctx.lineWidth=scale*6;ctx.stroke();
+  function dot(u,col,r){ctx.beginPath();ctx.arc(X(u),Y(u),r,0,Math.PI*2);ctx.fillStyle=col;ctx.fill();ctx.strokeStyle='#101924';ctx.lineWidth=3;ctx.stroke()}
+  let label='M   CARTE';
+  if(!big&&destination&&Math.hypot(p.x-destination.x,p.z-destination.z)<5)destination=null;
+  if(destination){
+    const {line,meters}=gps.path(p,destination);
+    ctx.strokeStyle='#d68bff';ctx.lineWidth=big?6:9;ctx.beginPath();
+    for(const v of line)ctx.lineTo(X(v),Y(v));ctx.stroke();
+    ctx.beginPath();const end=line[line.length-1];ctx.moveTo(X(end),Y(end));ctx.lineTo(X(destination),Y(destination));
+    ctx.setLineDash([5,9]);ctx.stroke();ctx.setLineDash([]);
+    label=destination.name+'  ·  '+(meters>=1000?(meters/1000).toFixed(1)+' km':Math.round(meters)+' m');
+  }
+  for(const d of stops){
+    dot(d,d.accent||'#70edb0',big?9:10);
+    if(big){ctx.fillStyle='#fff';ctx.font='bold 17px system-ui';ctx.textAlign=d.x<0?'right':'left';ctx.fillText(d.name,X(d)+(d.x<0?-13:13),Y(d)-10);ctx.textAlign='left'}
+  }
+  if(destination)dot(destination,'#e397ff',12);
+  ctx.save();ctx.translate(X(p),Y(p));ctx.rotate(ride.driving?Math.PI-p.yaw:-S.yaw);
+  ctx.beginPath();ctx.moveTo(0,-19);ctx.lineTo(-13,14);ctx.lineTo(0,8);ctx.lineTo(13,14);ctx.closePath();
+  ctx.fillStyle='white';ctx.fill();ctx.strokeStyle='#111827';ctx.lineWidth=3;ctx.stroke();ctx.restore();
+  ctx.fillStyle='#101824ed';ctx.fillRect(0,h-50,w,50);ctx.fillStyle='white';ctx.font='bold 23px system-ui';ctx.fillText(label,16,h-17);
+  ctx.fillText('N',w-38,34);if(!big&&destination)ctx.fillText('M',w-40,h-17);
+  if(big)full.onclick=e=>{
+    const r=full.getBoundingClientRect();
+    if((e.clientY-r.top)/r.height>(h-50)/h)return;
+    const point={x:cx+((e.clientX-r.left)/r.width-.5)*w/scale,z:cz+(((e.clientY-r.top)/r.height-.5)*h+24)/scale,name:'Repère'};
+    destination=stops.find(d=>Math.hypot(d.x-point.x,d.z-point.z)<17)||point;drawMap(true);
+  };
+}
+function openMap(){
+  if(!CITY.att||ride.anim)return;
+  ride.menu=true;for(const k in keys)keys[k]=false;
+  const list=atlas.querySelector('div');list.replaceChildren();
+  for(const d of [home,...CITY.V.dealers,null]){
+    const b=document.createElement('button');b.textContent=d?d.name:'Effacer le trajet';
+    b.onclick=()=>{destination=d;drawMap(true)};list.appendChild(b);
+  }
+  unlock();atlas.showModal();drawMap(true);
+}
+atlas.querySelector('button').onclick=()=>dismissKiosk();
+atlas.oncancel=e=>{e.preventDefault();dismissKiosk()};
+function routes(){
+  guide.innerHTML='<small>CONCESSIONS · Choisir une destination</small>';
+  for(const d of CITY.V.dealers){
+    const btn=document.createElement('button');
+    btn.textContent=d.brand+' · '+Math.round(Math.hypot(d.x-S.x,d.z-S.z))+' m';
+    btn.onclick=()=>{destination=d;dismissKiosk()};guide.appendChild(btn);
+  }
+}
+
 function openKiosk(){
   if(!CITY.att||ride.anim||ride.menu)return;
-  ride.menu=true;selection.replaceChildren();
-  for(const s of G.CARS.filter(owned))selection.add(new Option(s.name+'  ·  '+s.hp+' ch',s.id,false,s.id===G.sel().car.id));
+  ride.menu=true;routes();selection.replaceChildren();
+  for(const s of garageStock().filter(owned))selection.add(new Option(s.name+'  ·  '+s.hp+' ch',s.id,false,s.id===G.sel().car.id));
   if(selection.selectedIndex<0 && selection.length)selection.selectedIndex=0;
   take.disabled=!selection.length;
   kiosk.querySelector('p').textContent=!selection.length?'Aucune voiture disponible.':ride.car?ride.car.spec.name+' rentrera au garage.':'Sortie sur l’avenue.';
@@ -487,7 +666,7 @@ function openKiosk(){
 }
 function dismissKiosk(){
   if(!ride.menu)return;
-  ride.menu=false;kiosk.close();pause.classList.remove('on');if(S.on)lock();
+  ride.menu=false;if(atlas.open)atlas.close();if(shop.open)shop.close();if(kiosk.open)kiosk.close();pause.classList.remove('on');if(S.on)lock();
 }
 cancel.onclick=dismissKiosk;
 kiosk.oncancel=e=>{e.preventDefault();dismissKiosk();};
@@ -506,7 +685,7 @@ function removeVehicle(c){
 function clearRide(){
   G.camReset();
   removeVehicle(ride.car);
-  if(ride.sound){ride.sound.dispose();ride.sound=null;}
+  G.citySound(null);
   ride.car=null;ride.anim=null;ride.driving=false;ride.acc=ride.steer=0;
   S.onFoot=true;S.parkedCar=null;$('frPerso').hidden=false;S.prompt='';promptEl.classList.remove('on');
   if(me)me.root.visible=meM.root.visible=true;
@@ -514,9 +693,7 @@ function clearRide(){
   G.camera.up.set(0,1,0);
 }
 function board(){
-  if(AC&&master&&window.EngineSound&&G.driveOptions.sound){
-    try{ride.sound=new EngineSound.EngineSound(AC,master,ride.car.spec);}catch(e){ride.sound=null;}
-  }
+  G.citySound(ride.car);
   ride.driving=true;ride.acc=ride.steer=0;S.onFoot=false;S.parkedCar=null;$('frPerso').hidden=true;
   me.sleeves.visible=me.root.visible=meM.root.visible=false;
   hud.querySelectorAll('.fk,.stance,.cross').forEach(el=>el.style.display='none');
@@ -531,7 +708,7 @@ function dispatchCar(spec){
   ride.anim={previous,time:0};ride.car=next;
   board();dismissKiosk();
 }
-take.onclick=()=>dispatchCar(G.CARS.find(s=>s.id===selection.value));
+take.onclick=()=>dispatchCar(garageStock().find(s=>s.id===selection.value));
 selection.ondblclick=take.onclick;
 function dismount(){
   const c=ride.car;if(!c||ride.anim||c.speed>1)return;
@@ -580,7 +757,7 @@ function driveStep(c,h,near){
 }
 function driveFrame(dt,camera,renderer,sc){
   const c=ride.car, a=ride.anim, V=CITY.V;
-  if(pause.classList.contains('on')||loadEl.classList.contains('on'))dt=0;
+  if(ride.menu||pause.classList.contains('on')||loadEl.classList.contains('on'))dt=0;
   let label='';
   camera.up.set(0,1,0);camera.near=.06;camera.far=2600;camera.fov=65;
   if(a){
@@ -623,13 +800,14 @@ function driveFrame(dt,camera,renderer,sc){
     }
     label=Math.round(c.speed*3.6)+' km/h · '+(c.gear<0?'R':c.gear)+' · '+(c.x>250?'Route des cols':'Ville');
   }
-  if(ride.sound)ride.sound.update(c.rpm,a?.previous?0:c.gear<0?c.inp.brk:c.inp.thr,dt||.04,dt>0,1);
+  G.au.cityActive=dt>0&&!a?.previous;
   S.x=c.x;S.z=c.z;S.y=c.p.y;S.inside=false;
   roomVisible(!!a||Math.hypot(c.x-13,c.z+1.6)<17);
   camera.updateProjectionMatrix();camera.userData.fogFar=sc.fog?.far||360;
   V.update(dt,camera,S,false);
   $('frWhere').textContent=c.spec.name+' · '+label;
   const text=a?label:'C · '+G.driveView+'   /   R · Garage'+(c.speed<1?'   /   E · Descendre':'');
+
   if(S.prompt!==text){S.prompt=text;promptEl.textContent=text;promptEl.classList.add('on');}
   renderer.render(sc,camera);return true;
 }
@@ -672,11 +850,14 @@ addEventListener('mousemove', e => { if (!S.on || ED.open) return;
   if (S.locked) { S.yaw -= e.movementX * P.sens; S.pitch = clamp(S.pitch - e.movementY * P.sens, -1.45, 1.45); }
   else if (dragX != null) { S.yaw -= (e.clientX - dragX) * 0.005; S.pitch = clamp(S.pitch - (e.clientY - dragY) * 0.005, -1.45, 1.45); dragX = e.clientX; dragY = e.clientY; } });
 addEventListener('keydown', e => { if (!S.on) return;
+  if(e.code==='KeyM'&&!ED.open&&!e.repeat&&(atlas.open||(!ride.menu&&!pause.classList.contains('on')))){
+    e.preventDefault();e.stopImmediatePropagation();if(atlas.open)dismissKiosk();else openMap();return;
+  }
   if(ride.menu){e.stopImmediatePropagation();return;}
   if(!ED.open&&!e.repeat&&!pause.classList.contains('on')&&!loadEl.classList.contains('on')){
     if(e.code==='KeyE'){
       e.preventDefault();e.stopImmediatePropagation();
-      if(ride.driving)dismount();else if(byTerminal())openKiosk();else if(byCar())board();
+      if(ride.driving)dismount();else if(nearestDealer())openDealer(nearestDealer());else if(byTerminal())openKiosk();else if(byCar())board();
       return;
     }
     if(ride.driving){
@@ -864,12 +1045,15 @@ function sim(h) {
 function prompts() {
   let t = '';
   const V = CITY.att && CITY.V;
-  if(V && byTerminal())t='E · Mes voitures<small>Choisir une voiture et sortir du garage</small>';
+  const dealer=nearestDealer();
+  if(dealer)t='E · '+dealer.name+'<small>'+dealer.brand+' · Concession ville</small>';
+  else if(V && byTerminal())t='E · Mes voitures<small>Choisir une voiture et sortir du garage</small>';
   else if(byCar())t='E · Reprendre le volant';
   else if (S.inside && S.x > 11.2 && S.z > -4.8 && S.z < 1.6) t = V ? 'Dehors : la ville<small>Avance pour sortir du garage</small>' : 'La ville se construit…<small>Encore un instant</small>';
   else if (!S.inside && S.x > 13 && S.x < 19 && S.z > -5 && S.z < 2) t = 'Ton garage<small>Entre par le rideau ouvert</small>';
   else if (S.inside && Math.hypot(S.x - 7.4, S.z - 2.4) < 2.6) t = 'Table des cartes<small>Monte dessus en sautant !</small>';
   else if (V && S.x > 183 && S.x < 260 && Math.min(Math.abs(S.z+40),Math.abs(S.z-140)) < 12) t = 'Route des deux cols<small>Suivre la route vers les montagnes</small>';
+
   if (t !== S.prompt) { S.prompt = t; if (t) promptEl.innerHTML = t; promptEl.classList.toggle('on', !!t); }
   $('frSt0').classList.toggle('on', S.c < 0.5 && !S.sprint); $('frSt1').classList.toggle('on', !!S.sprint && S.c < 0.5); $('frSt2').classList.toggle('on', S.c >= 0.5);
   const w = S.inside ? 'GARAGE · À PIED' : S.x > 250
@@ -899,6 +1083,7 @@ function frame(dt, camera, renderer) {
   const sc = G.lobby && G.lobby.scene;
   if (CITY.compile && sc) { // shaders de la ville compilés une fois, derrière l'écran de chargement
     CITY.compile = false; try { camera.far = 2600; camera.updateProjectionMatrix(); renderer.compile(sc, camera); } catch (e) {} loadEl.classList.remove('on'); simAcc = 0; dt = 0; }
+  if(CITY.att&&!ride.menu&&performance.now()>=nextPaint){drawMap(false);nextPaint=performance.now()+100}
   if(ride.driving&&CITY.att)return driveFrame(dt,camera,renderer,sc);
   if (!ride.menu && !ED.open && !pause.classList.contains('on') && !loadEl.classList.contains('on')) { simAcc += dt; let n = 0; while (simAcc >= 1 / 120 && n < 14) { sim(1 / 120); simAcc -= 1 / 120; n++; } if (n >= 14) simAcc = 0; }
   S.inside = S.x < 13.2 && S.x > -13.2 && S.z > -11.2 && S.z < 12.2;

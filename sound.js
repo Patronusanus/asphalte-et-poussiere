@@ -21,6 +21,7 @@ const PROFILES = {
   flat6:  { fire: [[0, 0], [120, 1], [240, 0], [360, 1], [480, 0], [600, 1]], res: [230, 640], decay: 0.0038, bankDelay: [0, 0.0007], bankGain: [1, 0.82], rough: 0.06, bright: 0.55, vol: 0.9 },
   // V8 vilebrequin croisé : ordre 1-5-4-8-6-3-7-2, bancs D G D G G D G D -> le « glouglou » typique
   v8:     { fire: [[0, 0], [90, 1], [180, 0], [270, 1], [360, 1], [450, 0], [540, 1], [630, 0]], res: [120, 380], decay: 0.0062, bankDelay: [0, 0.0011], bankGain: [1, 0.78], rough: 0.1, bright: 0.35, vol: 1.0 },
+  v12: { fire:Array.from({length:12},(_,i)=>[i*60,i%2]),res:[160,490],decay:.0048,bankDelay:[0,.0007],bankGain:[1,.92],rough:.06,bright:.5,vol:.84 },
   v10:    { fire: [[0, 0], [72, 1], [144, 0], [216, 1], [288, 0], [360, 1], [432, 0], [504, 1], [576, 0], [648, 1]], res: [380, 1150], decay: 0.0026, bankDelay: [0, 0.0003], bankGain: [1, 0.92], rough: 0.04, bright: 0.85, vol: 0.85 },
   // birotor : une explosion par rotor et par tour d'arbre excentrique, très courte et sèche
   rotary: { fire: [[0, 0], [180, 1], [360, 0], [540, 1]], res: [420, 1400], decay: 0.0018, bankDelay: [0, 0.00015], bankGain: [1, 0.95], rough: 0.08, bright: 1.0, vol: 0.8, sharp: 1 }
@@ -192,7 +193,11 @@ class EngineSound {
   }
   update(rpm, thr, dt, active, master) {
     const t = this.ctx.currentTime;
-    if (!active) { this.out.gain.setTargetAtTime(0, t, 0.08); this.popQ.length = 0; return; }
+    if (!active) { this.lastRpm=null; if(this.ge)this.ge.update(0,0,false); this.out.gain.setTargetAtTime(0, t, 0.08); this.popQ.length = 0; return; }
+    // Lisser la consigne sonore uniquement. Les tours moteur physiques restent inchangés.
+    const target=clamp(Number.isFinite(rpm)?rpm:this.spec.idle||900,450,this.red*1.08);
+    const tau=target < (this.lastRpm || 0) ? .042 : .027;
+    rpm=this.lastRpm=this.lastRpm==null?target:this.lastRpm+(target-this.lastRpm)*(1-Math.exp(-clamp(dt,.001,.12)/tau));
     this.out.gain.setTargetAtTime(0.32 * this.vol * master, t, 0.05);
     const load = clamp(thr, 0, 1), tn = this.tn, red = this.spec.redline;
     // poids des couches : interpolation entre les deux régimes encadrants, et entre charge / lever de pied
@@ -226,7 +231,7 @@ class EngineSound {
       if (!this.alN) this.alN = window.RealSounds.loopNode(this.ctx, this.out, this.fx.antilag, F.loop[0], F.loop[1]);
       this.alN.g.gain.setTargetAtTime(thr < 0.25 && rpm > red * 0.4 ? 0.35 : 0, t, thr < 0.25 ? 0.04 : 0.08); }
     // pas de passage : petit claquement mécanique de la boîte (crabots = sec)
-    const G = window.__game, pl = G && G.player, own = pl && pl.spec === this.spec;
+    const G = window.__game, pl = G && (G.au?.cityCar || G.player), own = pl && pl.spec === this.spec;
     const gear = own ? pl.gear : 0, thrRaw = own && pl.inp ? (pl.gear === -1 ? pl.inp.brk : pl.inp.thr) : thr;
     if (own && this.pGear && gear !== this.pGear && gear > 0 && this.fx && this.fx.shift) window.RealSounds.oneShot(this.ctx, this.out, this.fx.shift, window.RealSounds.FX.shift.s, tn.box >= 2 ? 0.6 : 0.3);
     else if (own && this.pGear && gear !== this.pGear && gear > 0 && !this.real) this.burst(tn.box >= 2 ? 3200 : 1500, 1.5, tn.box >= 2 ? 0.03 : 0.05, tn.box >= 2 ? 0.12 : 0.05, 'bandpass');

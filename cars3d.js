@@ -502,6 +502,52 @@ const GLB = {
   fc: { t: "Mazda RX-7 FC", a: "Lexyc16", u: '8ac0df459f514950ab83ac37109a06ab', l: 'CC BY 4.0', p: 1 },
   r32: { t: "Nissan Skyline R32 GT-R", a: "Lexyc16", u: '8810e677eca543a6b840cf67dd064aa4', l: 'CC BY 4.0', p: 1 },
 };
+Object.assign(GLB,{
+  "m4": {
+    "t": "BMW M4 Competition M Package",
+    "a": "𝙎𝙍𝙏 𝙋𝙚𝙧𝙛𝙤𝙢𝙖𝙣𝙘𝙚™",
+    "l": "CC BY 4.0",
+    "p": 0,
+    "u": "5c0a2dafb1ad408d9fc9eeef9aee531b"
+  },
+  "laf": {
+    "t": "Ferrari laferrari",
+    "a": "SC",
+    "l": "CC BY 4.0",
+    "p": 0,
+    "u": "f75b682bb0de4a14b3b6c1f52862ca48"
+  },
+  "cgt": {
+    "t": "2005 Porsche Carrera GT",
+    "a": "koyd",
+    "l": "CC BY 4.0",
+    "p": 0,
+    "u": "0920bd50e34041269a6c5144eb1016e6"
+  },
+  "p918": {
+    "t": "Porsche 918 Spyder",
+    "a": "srush651",
+    "l": "CC BY 4.0",
+    "p": 0,
+    "u": "a052ffe9832c4197b861c1a947618e46"
+  },
+  "lp": {
+    "t": "Lamborghini Aventador LP700",
+    "a": "David_Holiday",
+    "l": "CC BY 4.0",
+    "p": 0,
+    "u": "67796ac0bfa54c5cbe34dffc9847264d"
+  },
+  "count": {
+    "t": "Lamborghini Countach lp500s - Special 500k views",
+    "a": "SDC PERFORMANCE™️",
+    "l": "CC BY 4.0",
+    "p": 0,
+    "u": "32e9ee8d129e4c2992e1753b4fc3094c"
+  }
+});
+GLB.italia={t:'Ferrari 458 Italia',a:'vicent091036',l:'CC BY 4.0',u:'57bf6cc56931426e87494f554df1dab6',p:0};
+GLB.m3g80={...GLB.m4,t:'Berline adaptée de BMW M4 Competition M Package',p:1};
 const GLB_BASE = window.CAR_GLB_BASE || 'cars/';
 const glbCache = {};
 function dequant(geo) { // r128 : les attributs quantifiés (KHR_mesh_quantization) sont convertis en flottants pour fusion/ombres/auras
@@ -511,6 +557,50 @@ function dequant(geo) { // r128 : les attributs quantifiés (KHR_mesh_quantizati
     for (let i = 0; i < n; i++) for (let j = 0; j < sz; j++) f[i * sz + j] = Math.max(get[j].call(a, i) / max, -1);
     geo.setAttribute(k, new THREE.BufferAttribute(f, sz)); }
   if (!geo.attributes.normal) geo.computeVertexNormals();
+}
+// Centres mesurés sur les pneus entiers, avant séparation carrosserie / roues.
+// Les deux niveaux de détail utilisent les mêmes axes.
+function repairAxles(id,body,ws){
+  const axes={
+    tengu:[[1.243,.287,.742],[-1.4,.312,.742]],
+    chaser:[[1.365,.312,.689],[-1.056,.312,.672]],
+    s2000:[[1.285,.333,.77],[-1.176,.333,.776]],
+    sable:[[1.375,.33],[-1.361,.33]],
+    vortex:[[1.316,.305,.653],[-1.175,.292,.648]]
+  }[id];
+  if(!axes)return body;
+  const fixed=new THREE.Group(), moving=ws.map(w=>{
+    const [z,y,x]=axes[w.front?0:1];
+    w.z=z; w.y=y;if(x)w.x=Math.sign(w.x)*x;
+    return new THREE.Group();
+  });
+  const point=new THREE.Vector3(),center=new THREE.Vector3();
+  // Répartir chaque triangle une seule fois, en conservant UV et normales.
+  for(const root of [body,...ws.map(w=>w.n)])root.traverse(o=>{
+    if(!o.isMesh)return;
+    const geo=o.geometry,p=geo.attributes.position,ix=geo.index;
+    const parts=[[],[],[],[],[]], at=i=>ix?ix.getX(i):i;
+    for(let i=0;i<(ix?ix.count:p.count);i+=3){
+      center.set(0,0,0);
+      for(let j=0;j<3;j++)center.add(point.fromBufferAttribute(p,at(i+j)));
+      center.multiplyScalar(1/3).applyMatrix4(o.matrixWorld);
+      const k=ws.findIndex(w=>{
+        const radius=id==='tengu' ? .291 : id==='vortex' ? (w.front ? .285 : .296) : w.y+.005;
+        return Math.abs(center.x-w.x)<.16 && Math.hypot(center.y-w.y,center.z-w.z)<radius;
+      });
+      parts[k+1].push(at(i),at(i+1),at(i+2));
+    }
+    parts.forEach((indices,k)=>{
+      if(!indices.length)return;
+      const mesh=o.clone(false),g=new THREE.BufferGeometry();
+      for(const name in geo.attributes)g.setAttribute(name,geo.attributes[name]);
+      g.setIndex(indices);mesh.geometry=g;
+      o.matrixWorld.decompose(mesh.position,mesh.quaternion,mesh.scale);
+      (k?moving[k-1]:fixed).add(mesh);
+    });
+  });
+  ws.forEach((w,i)=>w.n=moving[i]);
+  return fixed;
 }
 function loadGLB(id, lo) {
   const key = id + (lo ? '_lo' : ''); const c = glbCache[key]; if (c) return c.p;
@@ -533,6 +623,7 @@ function loadGLB(id, lo) {
           if (Math.abs(v.z - hz) < 0.08) top = Math.max(top, v.y); if (v.z > nose - 0.12) topN = Math.max(topN, v.y); } });
       // centres de roue : données écrites à la préparation (la quantification déplace l'origine des nœuds)
       const ws = info.wheels.filter(w => W[w.n]).map(w => ({ n: W[w.n], x: w.x, y: w.y, z: w.z, front: w.n[1] === 'F' }));
+      body=repairAxles(id,body,ws);
       const zF = ws.filter(w => w.front).reduce((s, w) => s + w.z, 0) / 2, zR = ws.filter(w => !w.front).reduce((s, w) => s + w.z, 0) / 2;
       const rF = ws.filter(w => w.front).reduce((s, w) => s + w.y, 0) / 2, rR = ws.filter(w => !w.front).reduce((s, w) => s + w.y, 0) / 2;
       e.d = { body, ws, zF, zR, rF, rR, nose, hood: { y: Math.max(top + 0.12, topN + Math.tan(0.28) * (nose - hz)), z: hz } };
@@ -565,6 +656,22 @@ function attachGLB(root, spec, color, P, d) {
       return P.mat === 0 ? lambert(m) : m; };
     o.material = Array.isArray(o.material) ? o.material.map(one) : one(o.material); };
   body.traverse(fix);
+  if(spec.id==='m3g80'){
+    const trim=new THREE.MeshStandardMaterial({color:0x15191c,roughness:.36,metalness:.5});
+    const line=(a,b,r)=>{
+      const start=new THREE.Vector3(...a),end=new THREE.Vector3(...b),dir=end.clone().sub(start);
+      const bar=new THREE.Mesh(new THREE.CylinderGeometry(r,r,dir.length(),6),trim);
+      bar.position.lerpVectors(start,end,.5);bar.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),dir.normalize());holder.add(bar);
+    };
+    for(const side of [-1,1]){
+      const points=[[.904,.29,-.16],[.925,.66,-.16],[.914,.91,-.16],[.846,1,-.16],[.67,1.35,-.24]];
+      points.forEach(p=>p[0]*=side);
+      for(let i=1;i<points.length;i++)line(points[i-1],points[i],i>=4?.039:.008);
+      for(const z of [-.88,.04])line([side*.915,.867,z-.066],[side*.915,.867,z+.066],.021);
+      line([side*.94,.52,-.96],[side*.913,.91,-1.13],.009);
+      line([side*.913,.91,-1.13],[side*.69,1.29,-1.01],.028);
+    }
+  }
   // roues : on remplace le contenu des pivots procéduraux (même ordre : gauche = x > 0)
   for (const w of ud.wheels) {
     const front = w.front, left = w.piv.position.x > 0;

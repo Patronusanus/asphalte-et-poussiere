@@ -42,7 +42,7 @@ class GrainEngine {
     const sf = Array.from(this.f0).sort((a, b) => a - b); this.fMax = sf[Math.floor(sf.length * 0.995)]; this.fMin = sf[Math.floor(sf.length * 0.005)];
     // index par bandes de fréquence (log)
     this.bins = []; for (let i = 0; i < 48; i++) this.bins.push([]);
-    for (let i = 0; i < this.n; i++) this.bins[this.bin(this.f0[i])].push(i);
+    for (let i = 0; i < this.n; i++) if(this.f0[i]>0 && this.pos[i]>=0 && this.pos[i]+.34<buf.duration)this.bins[this.bin(this.f0[i])].push(i);
     this.next = 0; this.cur = -1; this.len = 0.13; this.hop = 0.065; this.picks = 0;
   }
   bin(f) { return clamp(Math.floor(Math.log(f / 20) / Math.log(600 / 20) * 48), 0, 47); }
@@ -50,20 +50,26 @@ class GrainEngine {
     const b = this.bin(f); let best = -1, bs = 1e9;
     for (let d = 0; d <= 6; d++) for (const bb of d ? [b - d, b + d] : [b]) { const L = this.bins[bb]; if (!L) continue;
       for (let j = 0; j < L.length; j += L.length > 60 ? 2 : 1) { const i = L[j];
-        const s = Math.abs(Math.log(this.f0[i] / f)) * 10 + (pref && this.dir[i] === -pref ? 1.2 : 0) + (pref > 0 ? Math.max(0, this.ref - this.db[i]) * 0.04 : 0) + Math.random() * 0.25;
+        const s = Math.abs(Math.log(this.f0[i] / f)) * 10 + (pref && this.dir[i] === -pref ? 1.2 : 0) + (pref > 0 ? Math.max(0, this.ref - this.db[i]) * 0.04 : 0) + (i===this.cur ? .18 : 0);
         if (s < bs) { bs = s; best = i; } }
       if (best >= 0 && d >= 2) break; }
     return best;
   }
   update(rpm, load, active) {
     const ctx = this.ctx, now = ctx.currentTime;
-    if (!active) { this.next = 0; return; }
+    if (!active) { this.next = 0; this.cur=-1; clearInterval(this.timer); this.timer=null; return; }
+    this.rpm=rpm;this.load=load;this.until=now+.25;
+    if(!this.timer)this.timer=setInterval(()=>{if(ctx.currentTime<this.until)this.schedule(this.rpm,this.load);},32);
+    this.schedule(rpm,load);
+  }
+  schedule(rpm,load){
+    const ctx=this.ctx,now=ctx.currentTime;
     if (this.next < now) this.next = now + 0.02;
     const f = rpm * this.k, fe = clamp(f, this.fMin, this.fMax), pref = load > 0.55 ? 1 : load < 0.15 ? -1 : 0, W = win();
     while (this.next < now + 0.1) {
       // continuité : on continue de lire l'enregistrement tant qu'il reste au bon régime
       let i = -1;
-      if (this.cur >= 0) { const p = this.curPos; let j = this.cur; while (j + 1 < this.n && this.pos[j + 1] <= p) j++;
+      if (this.cur >= 0 && this.curPos+.34<this.buf.duration) { const p = this.curPos; let j = this.cur; while (j + 1 < this.n && this.pos[j + 1] <= p) j++;
         if (Math.abs(Math.log(this.f0[j] / fe)) < 0.16 && this.pos[j + 1] - this.pos[j] < 0.3 && p - this.pos[j] < 0.3) i = j; } // on lit l'enregistrement en continu tant qu'il reste proche (la vitesse de lecture corrige)
       if (i < 0) { i = this.pick(fe, pref); if (i < 0) break; this.curPos = this.pos[i]; this.picks++; }
       this.cur = i;
@@ -75,7 +81,7 @@ class GrainEngine {
       this.curPos += this.hop * rate; this.next += this.hop;
     }
   }
-  dispose() { try { this.out.disconnect(); } catch (e) {} }
+  dispose() { clearInterval(this.timer); try { this.out.disconnect(); } catch (e) {} }
 }
 
 // effets ponctuels : un fichier, des tranches [t0, t1] (pops, claquements...), joués au hasard
@@ -117,7 +123,7 @@ function tyres() {
     let opp = null; try { if (AU.sq2Src && AU.sq2) { AU.sq2Src.disconnect(); opp = {};
       for (const n of ['glisse', 'derive']) { const b = bufs[names.indexOf(n)], s = ctx.createBufferSource(), g = ctx.createGain(); s.buffer = b; s.loop = true; g.gain.value = 0; s.connect(g); g.connect(AU.sq2); s.start(ctx.currentTime, Math.random() * b.duration); opp[n] = { s, g }; } } } catch (e) {}
     let w = { glisse: 0, derive: 0, patine: 0, bloque: 0 }, t0 = ctx.currentTime; window.RealSounds.tyreW = w;
-    setInterval(() => { const pl = G.player; if (!pl || ctx.state !== 'running') return; const now = ctx.currentTime, st = tyreState(pl);
+    setInterval(() => { const pl = AU.cityCar || G.player; if (!pl || ctx.state !== 'running') return; const now = ctx.currentTime, st = tyreState(pl);
       const tot = st.lat + st.spin + st.lock + 1e-6, drift = clamp((st.e - 0.55) / 0.6, 0, 1);
       const tgt = { glisse: st.lat / tot * (1 - drift), derive: st.lat / tot * drift, patine: st.spin / tot, bloque: st.lock / tot };
       let sum = 0; for (const n in tgt) sum += tgt[n] * tgt[n]; sum = Math.sqrt(sum) || 1;
@@ -125,7 +131,7 @@ function tyres() {
       for (const n in L) { const x = L[n]; w[n] += ((tgt[n] || 0) / sum - w[n]) * 0.35; x.g.gain.setTargetAtTime(w[n] * (T.layers[n].gain || 1), now, 0.05);
         // légère dérive lente de la hauteur pour que la boucle ne sonne jamais pareil
         x.s.playbackRate.setTargetAtTime(base * x.r * (1 + 0.035 * Math.sin((now - t0) * 0.37 + x.ph) + 0.02 * Math.sin((now - t0) * 1.13 + x.ph * 2)), now, 0.08); }
-      if (opp) { let best = null, bd = 1e9; const cam = G.camera; for (const c of G.cars || []) { if (c === pl || c.remote || !c.wheels || !cam) continue; const d = cam.position.distanceTo(c.mesh.position); if (d < bd) { bd = d; best = c; } }
+      if (opp && !AU.cityCar) { let best = null, bd = 1e9; const cam = G.camera; for (const c of G.cars || []) { if (c === pl || c.remote || !c.wheels || !cam) continue; const d = cam.position.distanceTo(c.mesh.position); if (d < bd) { bd = d; best = c; } }
         const os = best ? tyreState(best) : null, od = os ? clamp((os.e - 0.55) / 0.6, 0, 1) : 0;
         opp.glisse.g.gain.setTargetAtTime(1 - od, now, 0.08); opp.derive.g.gain.setTargetAtTime(od, now, 0.08); }
       }, 50);
@@ -133,7 +139,7 @@ function tyres() {
   // gravier : boucle réelle, coupée sur l'asphalte (sinon un blocage de roue sur le bitume jouait du gravier)
   if (FX.gravel) buffer(ctx, FX.gravel.file).then(b => { if (!b || !AU.skidF || !AU.skid) return;
     try { AU.skidF.disconnect(); const s = ctx.createBufferSource(), g = ctx.createGain(); s.buffer = b; s.loop = true; s.loopStart = FX.gravel.loop[0]; s.loopEnd = FX.gravel.loop[1]; s.connect(g); g.connect(AU.skid); s.start(ctx.currentTime, FX.gravel.loop[0]);
-      setInterval(() => { const st = tyreState(G.player); g.gain.setTargetAtTime(st.dirt > 0 ? 1 : 0, ctx.currentTime, 0.06); }, 100); } catch (e) {} });
+      setInterval(() => { const st = tyreState(AU.cityCar || G.player); g.gain.setTargetAtTime(st.dirt > 0 ? 1 : 0, ctx.currentTime, 0.06); }, 100); } catch (e) {} });
 }
 setInterval(tyres, 500);
 

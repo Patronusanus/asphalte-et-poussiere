@@ -1208,7 +1208,7 @@ function audioUpdate(car, surfDirt, active) {
   AU.skidF.Q.setTargetAtTime(surfDirt ? 0.8 : 1.6, t, 0.2);
   AU.skid.gain.setTargetAtTime((surfDirt ? Math.min(1.2, tn.grit) * 0.1 + clamp(car.speed / 35, 0, 1) * 0.018 : Math.min(1, tn.lock) * 0.07 + Math.min(1, tn.ton) * 0.012) * view, t, 0.05);
   // adversaire proche : son crissement atténué selon la distance
-  if (AU.sq2) { let best = 0, br = 1; for (const c of cars) { if (c === car || c.remote || !c.wheels) continue; const d = Math.hypot(c.p.x - camera.position.x, c.p.y - camera.position.y, c.p.z - camera.position.z); if (d > 70) continue; const o = tyreNoise(c), a = o.ton / (1 + (d / 14) ** 2); if (a > best) { best = a; br = o.rate; } }
+  if (AU.sq2 && !AU.cityCar) { let best = 0, br = 1; for (const c of cars) { if (c === car || c.remote || !c.wheels) continue; const d = Math.hypot(c.p.x - camera.position.x, c.p.y - camera.position.y, c.p.z - camera.position.z); if (d > 70) continue; const o = tyreNoise(c), a = o.ton / (1 + (d / 14) ** 2); if (a > best) { best = a; br = o.rate; } }
     AU.sq2.gain.setTargetAtTime(Math.min(0.3, best * 0.22), t, 0.06); AU.sq2Src.playbackRate.setTargetAtTime(br * 0.97, t, 0.08); }
   if (AU.kerb) AU.kerb.gain.setTargetAtTime(tn.kerb * clamp(car.speed / 25, 0, 1) * 0.35 * view, t, 0.03);
   if (AU.wat) AU.wat.gain.setTargetAtTime(tn.wet * clamp(car.speed / 18, 0, 1.3) * 0.35, t, 0.04);
@@ -1271,7 +1271,7 @@ function tyreNoise(car) { const o = car._tn || (car._tn = { ton: 0, lock: 0, gri
     if (sf === SURF_KERB) o.kerb = 1;
     if (wh.dirt) { o.grit += a * 0.5 + (e > 0 ? 0.05 : 0); continue; }
     const lock = wh.kappa < -0.35 && Math.abs(wh.omega * car.P.R) < Math.abs(wh.vlong) * 0.5, spin = wh.kappa > 0.3;
-    const w = sf === SURF_KERB ? 0.4 : (sf.name === 'béton' || map && map.surface === 'concrete') ? 0.85 : 1;
+    const w = sf === SURF_KERB ? 0.4 : (sf.name === 'béton' || !AU.cityCar && map && map.surface === 'concrete') ? 0.85 : 1;
     o.ton += a * w * (lock ? 0.75 : spin ? 0.9 : 1); if (lock) lk += a; if (spin) sp += a;
     if (wh.left) L += a; else Rr += a; ldm = Math.max(ldm, ld); eS = Math.max(eS, e); }
   o.lock = lk; o.pan = (L + Rr) > 0.05 ? (Rr - L) / (L + Rr) : 0; o.ton = clamp(o.ton / 1.6, 0, 1.6);
@@ -1800,7 +1800,7 @@ function frame(now) {
     if (window.Veg) Veg.update(camera); // CARTES-VEG
     renderer.render(scene, camera);
   } else {
-    audioUpdate(null, 0, false);
+    audioUpdate(AU.cityCar,0,!!AU.cityCar&&AU.cityActive);
     lobby.update(dt, camera, curView, { accent: viewAccent() });
     renderer.shadowMap.enabled = lobbyQ() > 0;
     if (window.Freeroam && Freeroam.frame(dt, camera, renderer)) {} /*FREEROAM*/ else if (!window.ATELIER_ON) { let gr = false; try { gr = !!(window.Garages && Garages.frame(curView, dt, camera, renderer)); } catch (e) { console.warn(e); } if (!gr) renderer.render(showroom, camera); } /*GARAGES*/ /*ATELIER*/ camera.near = 0.3; camera.far = 1500;
@@ -1950,6 +1950,16 @@ if (window.CarLoad) CarLoad.boot(); else $('boot').remove(); /*CHARGEMENT*/
 requestAnimationFrame(frame);
 window.__game = { /*REPLAY*/ render: () => renderer.render(scene, camera), get renderer() { return renderer; }, get map() { return map; }, get skyMesh() { return skyMesh; }, get sun() { return sun; }, get headL() { return headL; }, emitSmoke, updateFx(d) { updateFx(d); updateSplash(d); }, get camMode() { return camMode; }, set camMode(v) { camMode = v; }, camReset() { hoodS.init=false;hoodS.lvx=null; if (cockMesh) { cockpitShow(false); cockMesh = null; } }, camera, get cars() { return cars; }, get track() { return track; }, get player() { return player; }, startRace, setSel(m, mp, c) { selMode = MODES.find(x => x.id === m); selMap = MAPS.find(x => x.id === mp); selCar = CARS.find(x => x.id === c); selColor = selCar.color; }, carPerf, keys, Track, MAPS, scene: () => scene, autoCar: () => autoCar(selCar.cat), /*AUTOCAR-API*/
   roadTex,
+  citySound(car){
+    if((AU.cityCar||null)===car)return;
+    if(car){initAudio();if(AU.ctx?.state==='suspended')AU.ctx.resume();}
+    if(AU.engSnd){AU.engSnd.dispose();AU.engSnd=null;}
+    AU.cityCar=car;AU.cityActive=false;
+    if(car&&AU.ctx&&window.EngineSound){
+      try{AU.engSnd=new EngineSound.EngineSound(AU.ctx,AU.master,car.spec);}catch(err){console.warn('Moteur',err);}
+    }
+    if(!car)audioUpdate(null,0,false);
+  },
   cityCar(spec,color){
     const c=new Car(window.Tuning?Tuning.spec(spec,{id:'libre'}):spec,color,true);
     c.mesh=makeCarMesh(c);return c;

@@ -290,5 +290,23 @@ window.GAME_DATA = (function () {
 
   const COLORS = ['#e8322b', '#f2f2f2', '#1c1d21', '#2f6fe0', '#ffcc33', '#ff7a1a', '#1f8a70', '#7a2be2', '#9aa0a8', '#ff5fa2'];
 
-  return { CLASSES, clsOf, CARS, CATS, THEMES, SURF, TYRE_MU, MAPS, MODES, COLORS };
+  // Catalogue indépendant. Aucun de ces identifiants n'entre dans CARS.
+  const CITY_CARS = [
+    ['m3g80','BMW M3 G80',480,1705,550,7200,2.857,'sedan',4.79,1.90,1.43,'#125d48','i6',true,'RWD',2400],
+    ['m4','BMW M4 Competition',510,1725,650,7200,2.857,'gt',4.79,1.89,1.39,'#dbbd36','i6',true,'RWD',2900],
+    ['cgt','Porsche Carrera GT',612,1380,590,8400,2.73,'mid',4.61,1.92,1.17,'#bfc4cb','v10',false,'RWD',4200],
+    ['p918','Porsche 918 Spyder',887,1675,1000,9100,2.73,'super',4.64,1.94,1.17,'#465b70','v8',false,'AWD',5900],
+    ['italia','Ferrari 458 Italia',570,1485,540,9000,2.65,'mid',4.53,1.94,1.21,'#c71d24','v8',false,'RWD',3650],
+    ['laf','Ferrari LaFerrari',963,1585,900,9250,2.65,'super',4.70,1.99,1.12,'#dc2018','v12',false,'RWD',6600],
+    ['lp','Lamborghini Aventador LP 700-4',700,1625,690,8500,2.70,'super',4.78,2.03,1.14,'#e99827','v12',false,'AWD',4750],
+    ['count','Lamborghini Countach LP500 S',375,1490,418,7500,2.45,'super',4.14,2,1.07,'#e9e4da','v12',false,'RWD',3200]
+  ].map(([id,name,hp,kg,torque,redline,wb,style,L,W,roof,color,engineType,turbo,drive,price])=>({
+    id,name,hp,kg,torque,redline,wb,style,color,engineType,turbo,drive,price,cityOnly:true,
+    cat:'street',cls:'st',idle:900,torqueRpm:turbo?2850:redline*.68,powerRpm:redline*.93,
+    shape:{L,W,roof},Lm:L,Wm:W,track:W-.30,fw:turbo?.52:.43,cgH:turbo?.5:.43,
+    grip:hp>600?1.15:1.09,dirt:.7,lock:.55,wing:0,shiftTime:id==='count'?.19:.075,
+    lights:id==='count'?'popup':id==='cgt'?'round':'hex',tire:'295/30R20',tireF:'255/35R19',
+    gears:[3.8,2.4,1.7,1.29,1,.81,.67],final:3.88,revRatio:3.2,CdA:.66,desc:'Collection ville · Balade libre'
+  }));
+  return { CLASSES, clsOf, CITY_CARS, CARS, CATS, THEMES, SURF, TYRE_MU, MAPS, MODES, COLORS };
 })();
