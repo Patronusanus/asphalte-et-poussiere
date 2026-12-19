@@ -117,7 +117,7 @@ addEventListener('resize', resize);
 function canvasTex(w, h, draw, rep) { const c = document.createElement('canvas'); c.width = w; c.height = h; draw(c.getContext('2d'), w, h);
   const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 4; t.encoding = THREE.sRGBEncoding; if (rep) t.repeat.set(rep[0], rep[1]); return t; }
 function speckle(g, w, h, base, n, amp, r) { g.fillStyle = base; g.fillRect(0, 0, w, h); for (let i = 0; i < n; i++) { const v = (Math.random() - 0.5) * amp; g.fillStyle = v > 0 ? `rgba(255,255,255,${v})` : `rgba(0,0,0,${-v})`; g.fillRect(Math.random() * w, Math.random() * h, r, r); } }
-function roadTex(kind, lines) {
+function roadTex(kind, lines, markings=true) {
   const scale=GX.mat>0 && (kind==="asphalt"||kind==="concrete")?2:1;
   return canvasTex(256*scale,512*scale,(g,w,h)=>{
     if (kind === 'dirt' || kind === 'sand') {
@@ -148,6 +148,7 @@ function roadTex(kind, lines) {
         g.strokeStyle='rgba(20,21,23,.46)';g.lineWidth=.85;g.stroke();
       }
       if(!asphalt){g.fillStyle='rgba(0,0,0,.25)';g.fillRect(0,0,w,2);g.fillRect(w/2-1,0,2,h);}
+      if(!markings)return;
       g.fillStyle='#deddd2';g.fillRect(w*.024,0,w*.016,h);g.fillRect(w*.96,0,w*.016,h);
       if(lines){g.fillStyle='#e7c764';for(let y=0;y<h;y+=h/4)g.fillRect(w*.493,y,w*.014,h*.133);}
       g.fillStyle='rgba(44,40,36,.37)';
@@ -1613,12 +1614,32 @@ function cockpitCam(p, dt) {
       }
       const a = Math.PI * (0.75 + 1.5 * clamp(v / mx, 0, 1.02)); x.strokeStyle = '#ff6a2a'; x.lineWidth = 4; x.beginPath(); x.moveTo(cx, cy); x.lineTo(cx + Math.cos(a) * (r - 10), cy + Math.sin(a) * (r - 10)); x.stroke();
       x.fillStyle = '#888c94'; x.fillText(lab, cx, cy + r * 0.62); };
-    const red = p.red || 7000; tach(110, 100, 82, p.rpm, red * 1.1, 1 / 1.1, 'tr/min ×1000');
-    tach(402, 100, 82, Math.abs(p.lon) * 3.6, 320, 1.1, 'km/h');
-    x.fillStyle = p.rpm > red * 0.96 ? '#ff3b2a' : '#f2f4f7'; x.font = '700 47px Barlow, sans-serif'; x.textAlign = 'center';
-    x.fillText(p.gear === -1 ? 'R' : p.shiftT > 0 ? 'N' : String(p.gear), 256, 70);
-    x.font = '600 30px Barlow, sans-serif'; x.fillStyle = '#9fe0ff'; x.fillText(Math.round(Math.abs(p.lon) * 3.6), 256, 112);
-    x.font='600 14px sans-serif';x.fillStyle='#b9c9de';x.fillText('KM/H',256,131);
+    const layout=G.layout,red=p.red||7000,gear=p.gear<0?'R':p.shiftT>0?'N':String(p.gear);
+    const kmh=Math.round(Math.abs(p.lon)*3.6);
+    if(layout==='digital'||layout==='stage'){
+      const stage=layout==='stage';
+      x.fillStyle=stage?'#161c17':'#081823';x.fillRect(0,0,W,H);
+      x.textAlign='left';x.font='bold 17px sans-serif';x.fillStyle=G.ink;
+      x.fillText(p.spec.name.toUpperCase(),18,25,286);
+      x.textAlign='right';x.fillText(Math.round(p.rpm)+'  RPM',490,25);
+      for(let j=0;j<36;j++){
+        x.fillStyle=j/36>stripe?'#293940':j>=32?'#ff4331':j>=27?'#ffb438':G.ink;
+        x.fillRect(18+j*13.3,36,11,stage?19:8+j*.42);
+      }
+      x.fillStyle=stage?'#d4f1de':'#f3fcff';x.textAlign='center';
+      x.font='bold 85px monospace';x.fillText(kmh,187,139);
+      x.font='bold 17px sans-serif';x.fillText('KM/H',186,167);
+      x.fillStyle=G.ink;x.font='bold 84px monospace';x.fillText(gear,392,139);
+      x.font='bold 17px sans-serif';x.fillText(stage?'STAGE':'GEAR',392,167);
+    }else{
+      const classic=layout==='classic';
+      tach(110,100,82,p.rpm,red*1.1,1/1.1,'×1000');
+      tach(402,100,82,kmh,classic?240:320,1.1,'km/h');
+      x.fillStyle=p.rpm>red*.96?'#ff3b2a':G.ink;x.font='700 47px sans-serif';x.textAlign='center';
+      x.fillText(gear,256,70);x.font='bold 30px monospace';x.fillText(kmh,256,112);
+      x.font='600 14px sans-serif';x.fillText('KM/H',256,131);
+      x.fillText(p.spec.name.toUpperCase(),256,173,140);
+    }
     G.tex.needsUpdate = true; }
   const e = ck.userData.eye; hoodCamera(p, dt, e);
 }
@@ -1927,13 +1948,20 @@ addEventListener('keydown', e => { if (state === 'menu' && e.code === 'Escape') 
 makeTextures(); applyQuality(); showroom = buildShowroom(); renderModes(); showroomCar(); show('sMain');
 if (window.CarLoad) CarLoad.boot(); else $('boot').remove(); /*CHARGEMENT*/
 requestAnimationFrame(frame);
-window.__game = { /*REPLAY*/ render: () => renderer.render(scene, camera), get renderer() { return renderer; }, get map() { return map; }, get skyMesh() { return skyMesh; }, get sun() { return sun; }, get headL() { return headL; }, emitSmoke, updateFx(d) { updateFx(d); updateSplash(d); }, get camMode() { return camMode; }, set camMode(v) { camMode = v; }, camReset() { if (cockMesh) { cockpitShow(false); cockMesh = null; } }, camera, get cars() { return cars; }, get track() { return track; }, get player() { return player; }, startRace, setSel(m, mp, c) { selMode = MODES.find(x => x.id === m); selMap = MAPS.find(x => x.id === mp); selCar = CARS.find(x => x.id === c); selColor = selCar.color; }, carPerf, keys, Track, MAPS, scene: () => scene, autoCar: () => autoCar(selCar.cat), /*AUTOCAR-API*/
+window.__game = { /*REPLAY*/ render: () => renderer.render(scene, camera), get renderer() { return renderer; }, get map() { return map; }, get skyMesh() { return skyMesh; }, get sun() { return sun; }, get headL() { return headL; }, emitSmoke, updateFx(d) { updateFx(d); updateSplash(d); }, get camMode() { return camMode; }, set camMode(v) { camMode = v; }, camReset() { hoodS.init=false;hoodS.lvx=null; if (cockMesh) { cockpitShow(false); cockMesh = null; } }, camera, get cars() { return cars; }, get track() { return track; }, get player() { return player; }, startRace, setSel(m, mp, c) { selMode = MODES.find(x => x.id === m); selMap = MAPS.find(x => x.id === mp); selCar = CARS.find(x => x.id === c); selColor = selCar.color; }, carPerf, keys, Track, MAPS, scene: () => scene, autoCar: () => autoCar(selCar.cat), /*AUTOCAR-API*/
+  roadTex,
   cityCar(spec,color){
     const c=new Car(window.Tuning?Tuning.spec(spec,{id:'libre'}):spec,color,true);
     c.mesh=makeCarMesh(c);return c;
   },
   get driveOptions(){return {assist:S.assist,analog:false,drift:false,sound:S.sound};},
-  cityCockpit(c,dt){cockpitCam(c,dt);camera.position.copy(camPos);camera.lookAt(camLook);},
+  get driveView(){return CAM_FR[camMode];},
+  driveZoom:fovStep,
+  driveFov(c){return S.fov[camMode]+clamp(c.speed/80,0,1)*(camMode===3?3:camMode===2?5:16);},
+  cityCamera(c,dt){
+    if(camMode===3)cockpitCam(c,dt);else hoodCamera(c,dt);
+    camera.position.copy(camPos);camera.lookAt(camLook);
+  },
   lagS, GX, get state() { return state; }, get raceT() { return raceT; }, get cdT() { return cdT; }, set cdT(v) { cdT = v; }, get raceId() { return raceId; }, get au() { return AU; }, get lobby() { return lobby; }, get paused() { return paused; }, get net() { return NETH; }, flash: (t, d) => flash(t, d), /*FUSEE-API*/ get sess() { return sess; }, get mode() { return mode; },
   sel: () => ({ mode: selMode, map: selMap, car: selCar, color: selColor }), setMode(m, mp) { selMode = MODES.find(x => x.id === m) || selMode; selMap = MAPS.find(x => x.id === mp) || selMap; },
   setCar(c, col) { const s = CARS.find(x => x.id === c); if (s) { selCar = s; curCat = s.cat; selColor = col || s.color; } }, openGarage, show, showResults, quitToMenu, CARS, MODES, Car, allowedCats,

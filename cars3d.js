@@ -315,9 +315,14 @@ function build(spec, color, P) {
     ad(new THREE.BoxGeometry(halfW(zD) * 1.9, 0.04, zD - st.rb), lineM, 0, flY, zc((zD + st.rb) / 2));
     ad(new THREE.BoxGeometry(dw * 0.98, 0.02, 0.02), alu, 0, belt - 0.06, zc(zD - 0.005)); // jonc décoratif
     // bloc compteurs devant le pilote
+    const layout=spec.cat==='rally'?'stage':['super','mid','gt'].includes(spec.style)||spec.cat==='fusee'?'digital':
+      ['muscle','roadster','hatch'].includes(spec.style)?'classic':'sport';
+    const ink={stage:'#b4f667',digital:'#62d9f9',classic:'#ffce93',sport:'#f5e4d7'}[layout];
+    const compact=layout==='stage', wide=layout==='digital';
+    const panelWidth=compact?.305:wide?.435:.36;
     const gc = document.createElement('canvas'); gc.width = 512; gc.height = 192; const gtex = new THREE.CanvasTexture(gc);
     const gm = new THREE.MeshBasicMaterial({ map: gtex, toneMapped: false });
-    const gp = ad(new THREE.PlaneGeometry(0.36, 0.135).rotateY(Math.PI), gm, ex, belt + 0.024, zc(zD - 0.024)); gp.rotation.x = 0.19; gp.scale.setScalar(1.02);
+    const gp = ad(new THREE.PlaneGeometry(panelWidth,compact?.122:.135).rotateY(Math.PI), gm, ex, belt + 0.024, zc(zD - 0.024)); gp.rotation.x = 0.19; gp.scale.setScalar(1.02);
     // console centrale
     ad(new THREE.BoxGeometry(0.24, 0.3, 0.55), dashM, 0, belt - 0.22, zc(zD - 0.2));
     const lever = ad(new THREE.CylinderGeometry(0.012, 0.012, 0.16, 6), alu, 0, belt - 0.02, zc(zD - 0.36)); lever.rotation.x = -0.25;
@@ -335,7 +340,7 @@ function build(spec, color, P) {
     const trimColor=sport?0x181a1d:luxury?0x292f39:0x333139;
     trimM.color.setHex(trimColor).convertSRGBToLinear();
     const panelZ=zc(zD-.022);
-    const surround=ad(new THREE.BoxGeometry(.389,.15,.014),leath,ex,belt+.024,zc(zD-.015));
+    const surround=ad(new THREE.BoxGeometry(panelWidth+.029,.15,.014),leath,ex,belt+.024,zc(zD-.015));
     surround.rotation.x=.19;
     ad(new THREE.BoxGeometry(dw*.94,.013,.012),accent,0,belt-.085,panelZ);
     for(const x of [-dw*.38,0,dw*.38]){
@@ -367,6 +372,22 @@ function build(spec, color, P) {
       const stitches=new THREE.Mesh(new THREE.TorusGeometry(.155,.002,5,60),accent);
       stitches.position.z=-.015;spin.add(stitches);
     }
+    if(layout==='classic'){
+      for(const side of [-1,1]){
+        const bezel=ad(new THREE.TorusGeometry(.062,.0036,6,40),alu,ex+side*.105,belt+.022,panelZ-.007);
+        bezel.rotation.x=.19;
+      }
+      const band=ad(new THREE.BoxGeometry(dw*.94,.034,.022),new THREE.MeshStandardMaterial({color:0x492d1d,roughness:.43}),0,belt-.094,panelZ);
+      spin.scale.setScalar(1.055);
+    }
+    if(compact){
+      spin.scale.setScalar(.925);
+      for(let j=0;j<4;j++)ad(new THREE.CylinderGeometry(.008,.008,.02,8).rotateX(Math.PI/2),j===0?accent:alu,ex-.206,belt+.052-j*.033,panelZ);
+    }
+    if(wide){
+      spin.scale.y=.87;
+      ad(new THREE.BoxGeometry(dw*.92,.005,.012),new THREE.MeshBasicMaterial({color:0x288899}),0,belt-.044,panelZ-.002);
+    }
     const colT = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.045, 0.3, 10).rotateX(Math.PI / 2), dashM); colT.position.z = 0.17; col.add(colT);
     // panneaux de portes et rebords de vitres
     for (const sd of [1, -1]) { const zm = (st.ws0 + st.r1) / 2, len = st.ws0 - st.r1 + 0.2, x = sd * halfW(zm) * 0.9;
@@ -392,7 +413,7 @@ function build(spec, color, P) {
       const zt = st.ws0 - 0.15; for (const sd of [1, -1]) beam(sd * halfW(st.ws0) * 0.86, belt, zc(st.ws0 - 0.02), sd * halfW(zt) * 0.8, belt + 0.29, zc(zt), 0.045, trimM);
       ad(new THREE.BoxGeometry(halfW(zt) * 1.6, 0.03, 0.04), trimM, 0, belt + 0.29, zc(zt)); }
     for (const o of g.children) o.castShadow = false;
-    g.userData = { wheel: spin, eye: { x: ex, y: ey, z: zc(ez) }, gauge: { c: gc, tex: gtex, t: 0 } };
+    g.userData = { wheel: spin, eye: { x: ex, y: ey, z: zc(ez) }, gauge: { c: gc, tex: gtex, t: 0,layout,ink } };
     return g;
   };
   const hcZ = st.ws0 + (hL - st.ws0) * 0.38, hcN = topY(hL - 0.05); // vue capot : posée sur le capot, hauteur réglée pour que le bord avant reste ~16° sous l'horizon (capot dans le bas de l'écran)

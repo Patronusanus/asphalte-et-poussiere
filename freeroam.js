@@ -100,7 +100,7 @@ hud.innerHTML = `<div class="tag"><i></i>FREEROAM<small id="frWhere">GARAGE · �
 document.body.appendChild(hud);
 const pause = document.createElement('div'); pause.id = 'frPause';
 pause.innerHTML = `<div class="box"><h2>FREEROAM</h2><p>Clique sur « Jouer » pour reprendre le contrôle à la souris.</p>
-<ul><li><b>E</b>borne / monter / descendre</li><li><b>R</b>retour en voiture</li><li><b>Z Q S D</b>se déplacer</li><li><b>Souris</b>regarder</li><li><b>Maj</b>sprinter</li><li><b>Espace</b>sauter</li><li><b>C</b>s'accroupir</li><li><b>V</b>1re / 3e personne</li><li><b>P</b>mon perso</li></ul>
+<ul><li><b>E</b>borne / monter / descendre</li><li><b>R</b>retour en voiture</li><li><b>Z Q S D</b>se déplacer</li><li><b>Souris</b>regarder</li><li><b>Maj</b>sprinter</li><li><b>Espace</b>sauter</li><li><b>C</b>s'accroupir</li><li><b>V</b>vue à pied</li><li><b>C</b>caméra en voiture</li><li><b>P</b>mon perso</li></ul>
 <button class="perso" id="frPerso">Mon perso : photo du visage, couleurs</button>
 <div class="row"><button id="frQuit">Quitter</button><button class="go" id="frGo">Jouer</button></div></div>`;
 document.body.appendChild(pause);
@@ -464,7 +464,7 @@ function stepSound(vol, metal, land) {
 // ---------- entrée / sortie ----------
 let me = null, meM = null, camSaved = null;
 // Une seule voiture personnelle sortie. Le garage et la course partagent Car et son maillage.
-const ride={car:null, driving:false, cockpit:false, anim:null, acc:0, steer:0, menu:false};
+const ride={car:null, driving:false, anim:null, acc:0, steer:0, menu:false};
 const kiosk=document.createElement('dialog');
 kiosk.style.cssText='margin:auto;padding:24px;width:min(460px,90vw);border:1px solid #48505c;border-radius:14px;background:#111720;color:white;font:16px system-ui;box-shadow:0 12px 70px #000b';
 kiosk.innerHTML='<small style="color:#67e7ae">GARAGE / SORTIE</small><h2>Mes voitures</h2><select aria-label="Voiture à sortir" size="7" style="width:100%;background:#202a38;color:white;padding:8px;font:inherit"></select><p></p><button>Sortir la voiture</button> <button>Annuler</button>';
@@ -507,7 +507,7 @@ function clearRide(){
   G.camReset();
   removeVehicle(ride.car);
   if(ride.sound){ride.sound.dispose();ride.sound=null;}
-  ride.car=null;ride.anim=null;ride.driving=false;ride.cockpit=false;ride.acc=ride.steer=0;
+  ride.car=null;ride.anim=null;ride.driving=false;ride.acc=ride.steer=0;
   S.onFoot=true;S.parkedCar=null;$('frPerso').hidden=false;S.prompt='';promptEl.classList.remove('on');
   if(me)me.root.visible=meM.root.visible=true;
   hud.querySelectorAll('.fk,.stance,.cross').forEach(el=>el.style.removeProperty('display'));
@@ -517,7 +517,7 @@ function board(){
   if(AC&&master&&window.EngineSound&&G.driveOptions.sound){
     try{ride.sound=new EngineSound.EngineSound(AC,master,ride.car.spec);}catch(e){ride.sound=null;}
   }
-  ride.driving=true;ride.cockpit=false;ride.acc=ride.steer=0;S.onFoot=false;S.parkedCar=null;$('frPerso').hidden=true;
+  ride.driving=true;ride.acc=ride.steer=0;S.onFoot=false;S.parkedCar=null;$('frPerso').hidden=true;
   me.sleeves.visible=me.root.visible=meM.root.visible=false;
   hud.querySelectorAll('.fk,.stance,.cross').forEach(el=>el.style.display='none');
   for(const k in keys)keys[k]=false;
@@ -591,7 +591,10 @@ function driveFrame(dt,camera,renderer,sc){
     model.mesh.visible=true;model.mesh.rotation.set(0,Math.PI/2,0);
     model.mesh.position.set(8.5+10.5*(back?1-u:u),.15,-1.6);
     for(const w of model.mesh.userData.wheels)w.spin.rotation.x+=(back?-1:1)*dt*6*t*(1-t)*10.5/(model.P.R*(back?1.45:2));
-    camera.position.set(22.7,1.3+u*.48,3.8);camera.lookAt(model.mesh.position.x,.93,-1.6);
+    // Plan de trois quarts côté cour, hors de la bande de stationnement.
+    const progress=back?1-u:u;
+    camera.position.set(20.3+.38*progress,2.85-.66*progress,-5.7-1.08*progress);
+    camera.lookAt(Math.max(12.1,model.mesh.position.x),.94,-1.6);
     if(t>=1){
       if(back){removeVehicle(model);a.previous=null;a.time=0;}
       else {ride.anim=null;ride.acc=0;}
@@ -608,13 +611,15 @@ function driveFrame(dt,camera,renderer,sc){
     mesh.userData.wheels.forEach((w,i)=>{
       const wh=c.wheels[i];w.piv.position.y=wh.hp.y-wh.ext+c.P.h;w.piv.rotation.y=wh.steer;w.spin.rotation.x+=wh.omega*dt;
     });
-    if(ride.cockpit)G.cityCockpit(c,dt);
+    camera.fov=G.driveFov(c);
+    if(G.camMode>=2)G.cityCamera(c,dt);
     else{
+      const far=G.camMode===1,dist=far?10.5:6.3;
       const dx=Math.sin(c.yaw),dz=Math.cos(c.yaw);
-      const tx=c.x-dx*6.6,tz=c.z-dz*6.6,ty=Math.max(c.y+2.35,V.altitude(tx,tz)+1.2);
+      const tx=c.x-dx*dist,tz=c.z-dz*dist,ty=Math.max(c.y+(far?3.6:2.2),V.altitude(tx,tz)+1.2);
       const k=camClear(c.x,c.y+.9,c.z,tx,ty,tz);
       camera.position.set(c.x+(tx-c.x)*k,c.y+.9+(ty-c.y-.9)*k,c.z+(tz-c.z)*k);
-      camera.lookAt(c.x+dx*3,c.y+.55,c.z+dz*3);
+      camera.lookAt(c.x+dx*2.5,c.y+1,c.z+dz*2.5);
     }
     label=Math.round(c.speed*3.6)+' km/h · '+(c.gear<0?'R':c.gear)+' · '+(c.x>250?'Route des cols':'Ville');
   }
@@ -624,7 +629,7 @@ function driveFrame(dt,camera,renderer,sc){
   camera.updateProjectionMatrix();camera.userData.fogFar=sc.fog?.far||360;
   V.update(dt,camera,S,false);
   $('frWhere').textContent=c.spec.name+' · '+label;
-  const text=a?label:'V · Vue   /   R · Garage'+(c.speed<1?'   /   E · Descendre':'');
+  const text=a?label:'C · '+G.driveView+'   /   R · Garage'+(c.speed<1?'   /   E · Descendre':'');
   if(S.prompt!==text){S.prompt=text;promptEl.textContent=text;promptEl.classList.add('on');}
   renderer.render(sc,camera);return true;
 }
@@ -675,7 +680,11 @@ addEventListener('keydown', e => { if (!S.on) return;
       return;
     }
     if(ride.driving){
-      if(e.code==='KeyV'&&!ride.anim){ride.cockpit=!ride.cockpit;G.camReset();}
+      if(!ride.anim){
+        if(e.code==='KeyC'){G.camReset();G.camMode=(G.camMode+1)%4;}
+        if(e.code==='PageUp'||e.code==='NumpadAdd')G.driveZoom(2);
+        if(e.code==='PageDown'||e.code==='NumpadSubtract')G.driveZoom(-2);
+      }
       if(e.code==='KeyR'&&!ride.anim){ride.car.place(19,.14,-1.6,Math.PI/2);G.camReset();}
       if(e.code!=='Escape')e.preventDefault();
       e.stopImmediatePropagation();keys[e.code]=true;return;
